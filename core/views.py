@@ -58,6 +58,7 @@ def dashboard(request):
     if not company:
         return redirect("company_settings")
 
+    Proposal.expire_overdue(company)
     qs = Proposal.objects.filter(company=company).select_related("customer")
     context = {
         "company": company,
@@ -121,6 +122,7 @@ def customer_create(request):
 @login_required
 def proposal_list(request):
     company = get_object_or_404(CompanyProfile, user=request.user)
+    Proposal.expire_overdue(company)
     proposals = Proposal.objects.filter(company=company).select_related("customer")
     status = request.GET.get("status")
     if status:
@@ -169,6 +171,8 @@ def proposal_detail(request, pk):
         pk=pk,
         company=company,
     )
+    proposal._expire()
+    proposal.refresh_from_db()
     public_url = request.build_absolute_uri(reverse("public_proposal", args=[proposal.public_token]))
     return render(request, "core/proposal_detail.html", {
         "proposal": proposal,
@@ -247,11 +251,7 @@ def proposal_send_whatsapp(request, pk):
     company = get_object_or_404(CompanyProfile, user=request.user)
     proposal = get_object_or_404(Proposal.objects.select_related("customer"), pk=pk, company=company)
 
-    if proposal.status == Proposal.Status.DRAFT:
-        proposal.status = Proposal.Status.SENT
-        proposal.sent_at = timezone.now()
-        proposal.save(update_fields=["status", "sent_at", "updated_at"])
-        ProposalEvent.objects.create(proposal=proposal, event=ProposalEvent.Event.SENT)
+    proposal.transition(Proposal.Status.SENT)
 
     url = request.build_absolute_uri(reverse("public_proposal", args=[proposal.public_token]))
     text = (
@@ -270,9 +270,7 @@ def public_proposal(request, token):
         public_token=token,
     )
 
-    if proposal.status not in {Proposal.Status.ACCEPTED, Proposal.Status.DECLINED, Proposal.Status.EXPIRED}:
-        proposal.mark_viewed()
-        ProposalEvent.objects.create(proposal=proposal, event=ProposalEvent.Event.VIEWED)
+    proposal.mark_viewed()
 
     company_whatsapp = _digits(proposal.company.whatsapp or proposal.company.phone)
     question_text = quote(
@@ -292,11 +290,7 @@ def public_accept(request, token):
         raise Http404
     proposal = get_object_or_404(Proposal, public_token=token)
 
-    if proposal.status not in {Proposal.Status.DECLINED, Proposal.Status.EXPIRED}:
-        proposal.status = Proposal.Status.ACCEPTED
-        proposal.accepted_at = timezone.now()
-        proposal.save(update_fields=["status", "accepted_at", "updated_at"])
-        ProposalEvent.objects.create(proposal=proposal, event=ProposalEvent.Event.ACCEPTED)
+    proposal.transition(Proposal.Status.ACCEPTED)
 
     return redirect("public_proposal", token=token)
 
@@ -307,10 +301,6 @@ def public_decline(request, token):
         raise Http404
     proposal = get_object_or_404(Proposal, public_token=token)
 
-    if proposal.status != Proposal.Status.ACCEPTED:
-        proposal.status = Proposal.Status.DECLINED
-        proposal.declined_at = timezone.now()
-        proposal.save(update_fields=["status", "declined_at", "updated_at"])
-        ProposalEvent.objects.create(proposal=proposal, event=ProposalEvent.Event.DECLINED)
+    proposal.transition(Proposal.Status.DECLINED)
 
     return redirect("public_proposal", token=token)

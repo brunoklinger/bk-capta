@@ -2,8 +2,9 @@ import uuid
 from decimal import Decimal
 from django.contrib.auth.models import User
 from django.core.validators import RegexValidator
-from django.db import models
-from django.db.models import Max
+from django.core.exceptions import ValidationError
+from django.db import models, transaction, router
+from django.db.models.functions import Greatest
 from django.utils import timezone
 
 
@@ -14,6 +15,7 @@ hex_color_validator = RegexValidator(
 
 
 class CompanyProfile(models.Model):
+    last_proposal_number = models.PositiveIntegerField(default=0, editable=False)
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="company")
     trade_name = models.CharField("Nome fantasia", max_length=160)
     legal_name = models.CharField("Razão social", max_length=180, blank=True)
@@ -28,6 +30,16 @@ class CompanyProfile(models.Model):
     primary_color = models.CharField("Cor principal", max_length=7, default="#071A3A", validators=[hex_color_validator])
     secondary_color = models.CharField("Cor secundária", max_length=7, default="#00D4FF", validators=[hex_color_validator])
     created_at = models.DateTimeField(auto_now_add=True)
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding and kwargs.get("update_fields") is None:
+            # Profile edits must not overwrite reservations made concurrently.
+            kwargs["update_fields"] = [
+                field.name for field in self._meta.concrete_fields
+                if not field.primary_key and field.name != "last_proposal_number"
+                and field.attname not in self.get_deferred_fields()
+            ]
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.trade_name
@@ -93,11 +105,69 @@ class Proposal(models.Model):
             models.UniqueConstraint(fields=["company", "number"], name="uniq_proposal_number_per_company")
         ]
 
+    OPEN_STATUSES = (Status.DRAFT, Status.SENT, Status.VIEWED)
+    TERMINAL_STATUSES = (Status.ACCEPTED, Status.DECLINED, Status.EXPIRED)
+
+    def clean(self):
+        super().clean()
+        if self.customer_id and self.company_id:
+            if not Customer.objects.filter(pk=self.customer_id, company_id=self.company_id).exists():
+                raise ValidationError({"customer": "O cliente deve pertencer à empresa da proposta."})
+
     def save(self, *args, **kwargs):
-        if not self.number:
-            last = Proposal.objects.filter(company=self.company).aggregate(Max("number"))["number__max"] or 0
-            self.number = last + 1
-        super().save(*args, **kwargs)
+        self.clean()
+        using = kwargs.get("using") or router.db_for_write(type(self), instance=self)
+        with transaction.atomic(using=using):
+            if not self._state.adding:
+                previous = type(self).objects.using(using).select_for_update().get(pk=self.pk)
+                if previous.status in self.TERMINAL_STATUSES and self.status != previous.status:
+                    raise ValidationError({"status": "Uma proposta finalizada não pode mudar de estado."})
+            if self.status in self.OPEN_STATUSES and self.valid_until and self.valid_until < timezone.localdate():
+                self.status = self.Status.EXPIRED
+                if kwargs.get("update_fields") is not None:
+                    kwargs["update_fields"] = set(kwargs["update_fields"]) | {"status"}
+            if self._state.adding:
+                companies = CompanyProfile.objects.using(using).filter(pk=self.company_id)
+                # UPDATE obtains a write lock on SQLite and a row lock on PostgreSQL.
+                # Keep the reservation and insertion in the same transaction.
+                if not self.number:
+                    companies.update(last_proposal_number=models.F("last_proposal_number") + 1)
+                    self.number = companies.values_list("last_proposal_number", flat=True).get()
+                else:
+                    companies.update(last_proposal_number=Greatest("last_proposal_number", self.number))
+            super().save(*args, **kwargs)
+
+    @classmethod
+    def expire_overdue(cls, company=None):
+        qs = cls.objects.filter(status__in=cls.OPEN_STATUSES, valid_until__lt=timezone.localdate())
+        if company is not None:
+            qs = qs.filter(company=company)
+        return qs.update(status=cls.Status.EXPIRED, updated_at=timezone.now())
+
+    def _expire(self):
+        type(self).objects.filter(pk=self.pk, status__in=self.OPEN_STATUSES,
+                                 valid_until__lt=timezone.localdate()).update(
+            status=self.Status.EXPIRED, updated_at=timezone.now())
+
+    def transition(self, status):
+        fields = {
+            self.Status.SENT: ("sent_at", (self.Status.DRAFT,)),
+            self.Status.ACCEPTED: ("accepted_at", self.OPEN_STATUSES),
+            self.Status.DECLINED: ("declined_at", self.OPEN_STATUSES),
+        }
+        if status not in fields:
+            raise ValidationError({"status": "Transição inválida."})
+        timestamp, allowed = fields[status]
+        with transaction.atomic():
+            self._expire()
+            now = timezone.now()
+            changed = type(self).objects.filter(pk=self.pk, status__in=allowed).filter(
+                models.Q(valid_until__isnull=True) | models.Q(valid_until__gte=timezone.localdate())
+            ).update(status=status, **{timestamp: now}, updated_at=now)
+            if changed:
+                ProposalEvent.objects.create(proposal=self, event=status)
+            self.refresh_from_db()
+        return bool(changed)
 
     @property
     def items_subtotal(self):
@@ -109,15 +179,16 @@ class Proposal(models.Model):
         return max(total, Decimal("0.00"))
 
     def mark_viewed(self):
-        now = timezone.now()
-        self.view_count = models.F("view_count") + 1
-        if not self.first_viewed_at:
-            self.first_viewed_at = now
-        self.last_viewed_at = now
-        if self.status in {self.Status.DRAFT, self.Status.SENT}:
-            self.status = self.Status.VIEWED
-        self.save(update_fields=["view_count", "first_viewed_at", "last_viewed_at", "status", "updated_at"])
-        self.refresh_from_db(fields=["view_count", "first_viewed_at", "last_viewed_at", "status"])
+        with transaction.atomic():
+            self._expire()
+            now = timezone.now()
+            qs = type(self).objects.filter(pk=self.pk)
+            first = qs.filter(first_viewed_at__isnull=True).update(first_viewed_at=now)
+            qs.update(view_count=models.F("view_count") + 1, last_viewed_at=now, updated_at=now)
+            qs.filter(status__in=(self.Status.DRAFT, self.Status.SENT)).update(status=self.Status.VIEWED)
+            if first:
+                ProposalEvent.objects.create(proposal=self, event=ProposalEvent.Event.VIEWED)
+            self.refresh_from_db()
 
     def __str__(self):
         return f"Proposta #{self.number} - {self.customer.name}"
