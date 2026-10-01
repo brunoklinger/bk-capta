@@ -1,0 +1,37 @@
+{% load static %}
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}BK Capta{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'core/app.css' %}">
+</head>
+<body class="app-body">
+  <header class="topbar">
+    <a class="brand" href="{% url 'dashboard' %}">
+      <span class="brand-mark">BK</span><span>Capta</span>
+    </a>
+    {% if user.is_authenticated %}
+      <nav>
+        <a href="{% url 'proposal_list' %}">Propostas</a>
+        <a href="{% url 'customer_list' %}">Clientes</a>
+        <a href="{% url 'company_settings' %}">Empresa</a>
+        <form method="post" action="{% url 'logout' %}" class="inline">
+          {% csrf_token %}
+          <button class="nav-button" type="submit">Sair</button>
+        </form>
+      </nav>
+    {% endif %}
+  </header>
+
+  <main class="container">
+    {% if messages %}
+      <div class="messages">
+        {% for message in messages %}<div class="message">{{ message }}</div>{% endfor %}
+      </div>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

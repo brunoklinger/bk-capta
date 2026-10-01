@@ -1,0 +1,20 @@
+{% extends "core/base.html" %}
+{% block content %}
+<div class="page-head">
+  <div><div class="eyebrow">CLIENTES</div><h1>Seus clientes</h1></div>
+  <a class="btn primary" href="{% url 'customer_create' %}">+ Novo cliente</a>
+</div>
+<section class="panel">
+  {% if customers %}
+    <div class="proposal-list">
+      {% for c in customers %}
+      <div class="proposal-row">
+        <div><strong>{{ c.name }}</strong><span>{{ c.phone }}{% if c.email %} • {{ c.email }}{% endif %}</span></div>
+      </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty"><p>Nenhum cliente cadastrado.</p></div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,9 @@
+{% extends "core/base.html" %}
+{% block content %}
+<div class="page-head"><div><div class="eyebrow">CLIENTE</div><h1>Novo cliente</h1></div></div>
+<form method="post" class="panel form-panel">
+  {% csrf_token %}
+  <div class="form-grid">{{ form.as_div }}</div>
+  <button class="btn primary" type="submit">Salvar cliente</button>
+</form>
+{% endblock %}

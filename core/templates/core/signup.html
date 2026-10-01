@@ -1,0 +1,17 @@
+{% extends "core/base.html" %}
+{% block title %}Criar conta — BK Capta{% endblock %}
+{% block content %}
+<div class="auth-wrap">
+  <div class="auth-card">
+    <div class="eyebrow">COMECE AGORA</div>
+    <h1>Crie sua conta BK Capta</h1>
+    <p>O primeiro passo para parar de enviar preço seco pelo WhatsApp.</p>
+    <form method="post" class="stack-form">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <button class="btn primary wide" type="submit">Criar conta</button>
+    </form>
+    <p class="muted center">Já tem conta? <a href="{% url 'login' %}">Entrar</a></p>
+  </div>
+</div>
+{% endblock %}

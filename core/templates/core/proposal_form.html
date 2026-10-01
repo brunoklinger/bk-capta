@@ -1,0 +1,38 @@
+{% extends "core/base.html" %}
+{% block content %}
+<div class="page-head">
+  <div><div class="eyebrow">PROPOSTA</div><h1>{{ title }}</h1><p>Monte a proposta que o cliente vai receber.</p></div>
+</div>
+
+<form method="post" class="stack">
+  {% csrf_token %}
+  <section class="panel form-panel">
+    <h2>Dados da proposta</h2>
+    <div class="form-grid">{{ form.as_div }}</div>
+  </section>
+
+  <section class="panel form-panel">
+    <div class="panel-head"><h2>Itens / equipamentos</h2></div>
+    {{ formset.management_form }}
+    <div id="items" class="items-formset">
+      {% for item_form in formset %}
+        <div class="item-form">
+          {{ item_form.id }}
+          {{ item_form.title.as_field_group }}
+          {{ item_form.description.as_field_group }}
+          {{ item_form.quantity.as_field_group }}
+          {{ item_form.unit_price.as_field_group }}
+          {{ item_form.sort_order }}
+          {% if item_form.instance.pk %}{{ item_form.DELETE.as_field_group }}{% endif %}
+        </div>
+      {% endfor %}
+    </div>
+    <p class="muted small">Nesta primeira versão, use as linhas disponíveis. Depois adicionaremos botão dinâmico para novos itens.</p>
+  </section>
+
+  <div class="actions">
+    <button class="btn primary" type="submit">Salvar proposta</button>
+    <a class="btn ghost" href="{% url 'proposal_list' %}">Cancelar</a>
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,55 @@
+{% extends "core/base.html" %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">PROPOSTA #{{ proposal.number }}</div>
+    <h1>{{ proposal.customer.name }}</h1>
+    <p>{{ proposal.service_title }}</p>
+  </div>
+  <span class="badge big {{ proposal.status|lower }}">{{ proposal.get_status_display }}</span>
+</div>
+
+<div class="detail-grid">
+  <section class="panel">
+    <div class="panel-head"><h2>Resumo</h2><strong class="price">R$ {{ proposal.total|floatformat:2 }}</strong></div>
+    <div class="kv"><span>Cliente</span><strong>{{ proposal.customer.name }}</strong></div>
+    <div class="kv"><span>Telefone</span><strong>{{ proposal.customer.phone }}</strong></div>
+    <div class="kv"><span>Visualizações</span><strong>{{ proposal.view_count }}</strong></div>
+    <div class="kv"><span>Garantia</span><strong>{{ proposal.warranty|default:"—" }}</strong></div>
+    <div class="kv"><span>Prazo</span><strong>{{ proposal.deadline|default:"—" }}</strong></div>
+    <div class="kv"><span>Pagamento</span><strong>{{ proposal.payment_terms|default:"—" }}</strong></div>
+  </section>
+
+  <section class="panel">
+    <h2>Ações</h2>
+    <a class="btn wide" target="_blank" href="{{ public_url }}">Visualizar como cliente</a>
+    <form method="post" action="{% url 'proposal_send_whatsapp' proposal.pk %}">
+      {% csrf_token %}
+      <button class="btn primary wide" type="submit">Enviar no WhatsApp</button>
+    </form>
+    <a class="btn ghost wide" href="{% url 'proposal_edit' proposal.pk %}">Editar</a>
+    <form method="post" action="{% url 'proposal_duplicate' proposal.pk %}">
+      {% csrf_token %}
+      <button class="btn ghost wide" type="submit">Duplicar proposta</button>
+    </form>
+  </section>
+</div>
+
+<section class="panel">
+  <div class="panel-head"><h2>Itens</h2></div>
+  {% for item in proposal.items.all %}
+    <div class="line-item">
+      <div><strong>{{ item.title }}</strong><span>{{ item.description }}</span></div>
+      <div>{{ item.quantity }} × R$ {{ item.unit_price|floatformat:2 }}</div>
+      <strong>R$ {{ item.total|floatformat:2 }}</strong>
+    </div>
+  {% empty %}
+    <p class="muted">Nenhum item adicionado.</p>
+  {% endfor %}
+</section>
+
+<section class="panel">
+  <h2>Link público</h2>
+  <div class="copy-box">{{ public_url }}</div>
+</section>
+{% endblock %}

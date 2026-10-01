@@ -1,0 +1,316 @@
+from copy import copy
+from urllib.parse import quote
+import re
+
+from django.contrib import messages
+from django.contrib.auth import login
+from django.contrib.auth.decorators import login_required
+from django.db import transaction
+from django.db.models import Count, Sum, Q
+from django.http import Http404, HttpResponseRedirect
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
+
+from .forms import SignUpForm, CompanyProfileForm, CustomerForm, ProposalForm, ProposalItemFormSet
+from .models import CompanyProfile, Customer, Proposal, ProposalItem, ProposalEvent
+
+
+def _company(user):
+    try:
+        return user.company
+    except CompanyProfile.DoesNotExist:
+        return None
+
+
+def _digits(value):
+    return re.sub(r"\D", "", value or "")
+
+
+def signup(request):
+    if request.user.is_authenticated:
+        return redirect("dashboard")
+
+    if request.method == "POST":
+        form = SignUpForm(request.POST)
+        if form.is_valid():
+            with transaction.atomic():
+                user = form.save(commit=False)
+                user.email = form.cleaned_data["email"]
+                user.save()
+                CompanyProfile.objects.create(
+                    user=user,
+                    trade_name=form.cleaned_data["trade_name"],
+                    email=form.cleaned_data["email"],
+                )
+            login(request, user)
+            return redirect("company_settings")
+    else:
+        form = SignUpForm()
+
+    return render(request, "core/signup.html", {"form": form})
+
+
+@login_required
+def dashboard(request):
+    company = _company(request.user)
+    if not company:
+        return redirect("company_settings")
+
+    qs = Proposal.objects.filter(company=company).select_related("customer")
+    context = {
+        "company": company,
+        "recent": qs[:8],
+        "total_proposals": qs.count(),
+        "open_count": qs.exclude(status__in=[Proposal.Status.ACCEPTED, Proposal.Status.DECLINED, Proposal.Status.EXPIRED]).count(),
+        "accepted_count": qs.filter(status=Proposal.Status.ACCEPTED).count(),
+        "viewed_count": qs.filter(Q(status=Proposal.Status.VIEWED) | Q(view_count__gt=0)).distinct().count(),
+    }
+    return render(request, "core/dashboard.html", context)
+
+
+@login_required
+def company_settings(request):
+    company = _company(request.user)
+    if not company:
+        company = CompanyProfile(user=request.user, trade_name=request.user.username, email=request.user.email)
+
+    if request.method == "POST":
+        form = CompanyProfileForm(request.POST, request.FILES, instance=company)
+        if form.is_valid():
+            obj = form.save(commit=False)
+            obj.user = request.user
+            obj.save()
+            messages.success(request, "Dados da empresa salvos.")
+            return redirect("dashboard")
+    else:
+        form = CompanyProfileForm(instance=company)
+
+    return render(request, "core/company_settings.html", {"form": form, "company": company})
+
+
+@login_required
+def customer_list(request):
+    company = get_object_or_404(CompanyProfile, user=request.user)
+    customers = Customer.objects.filter(company=company)
+    return render(request, "core/customer_list.html", {"customers": customers})
+
+
+@login_required
+def customer_create(request):
+    company = get_object_or_404(CompanyProfile, user=request.user)
+    if request.method == "POST":
+        form = CustomerForm(request.POST)
+        if form.is_valid():
+            customer = form.save(commit=False)
+            customer.company = company
+            customer.save()
+            messages.success(request, "Cliente cadastrado.")
+            next_url = request.GET.get("next")
+            if next_url and url_has_allowed_host_and_scheme(
+                next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+            ):
+                return redirect(next_url)
+            return redirect("customer_list")
+    else:
+        form = CustomerForm()
+    return render(request, "core/customer_form.html", {"form": form})
+
+
+@login_required
+def proposal_list(request):
+    company = get_object_or_404(CompanyProfile, user=request.user)
+    proposals = Proposal.objects.filter(company=company).select_related("customer")
+    status = request.GET.get("status")
+    if status:
+        proposals = proposals.filter(status=status)
+    return render(request, "core/proposal_list.html", {
+        "proposals": proposals,
+        "status_choices": Proposal.Status.choices,
+        "current_status": status or "",
+    })
+
+
+@login_required
+@transaction.atomic
+def proposal_create(request):
+    company = get_object_or_404(CompanyProfile, user=request.user)
+    proposal = Proposal(company=company)
+
+    if request.method == "POST":
+        form = ProposalForm(request.POST, instance=proposal, company=company)
+        formset = ProposalItemFormSet(request.POST, instance=proposal)
+        if form.is_valid() and formset.is_valid():
+            proposal = form.save(commit=False)
+            proposal.company = company
+            proposal.save()
+            formset.instance = proposal
+            formset.save()
+            messages.success(request, f"Proposta #{proposal.number} criada.")
+            return redirect("proposal_detail", pk=proposal.pk)
+    else:
+        form = ProposalForm(instance=proposal, company=company)
+        formset = ProposalItemFormSet(instance=proposal)
+
+    return render(request, "core/proposal_form.html", {
+        "form": form,
+        "formset": formset,
+        "title": "Nova proposta",
+        "company": company,
+    })
+
+
+@login_required
+def proposal_detail(request, pk):
+    company = get_object_or_404(CompanyProfile, user=request.user)
+    proposal = get_object_or_404(
+        Proposal.objects.select_related("customer", "company").prefetch_related("items", "events"),
+        pk=pk,
+        company=company,
+    )
+    public_url = request.build_absolute_uri(reverse("public_proposal", args=[proposal.public_token]))
+    return render(request, "core/proposal_detail.html", {
+        "proposal": proposal,
+        "public_url": public_url,
+    })
+
+
+@login_required
+@transaction.atomic
+def proposal_edit(request, pk):
+    company = get_object_or_404(CompanyProfile, user=request.user)
+    proposal = get_object_or_404(Proposal, pk=pk, company=company)
+
+    if request.method == "POST":
+        form = ProposalForm(request.POST, instance=proposal, company=company)
+        formset = ProposalItemFormSet(request.POST, instance=proposal)
+        if form.is_valid() and formset.is_valid():
+            form.save()
+            formset.save()
+            messages.success(request, "Proposta atualizada.")
+            return redirect("proposal_detail", pk=proposal.pk)
+    else:
+        form = ProposalForm(instance=proposal, company=company)
+        formset = ProposalItemFormSet(instance=proposal)
+
+    return render(request, "core/proposal_form.html", {
+        "form": form,
+        "formset": formset,
+        "title": f"Editar proposta #{proposal.number}",
+        "company": company,
+    })
+
+
+@login_required
+@transaction.atomic
+def proposal_duplicate(request, pk):
+    if request.method != "POST":
+        raise Http404
+
+    company = get_object_or_404(CompanyProfile, user=request.user)
+    source = get_object_or_404(Proposal.objects.prefetch_related("items"), pk=pk, company=company)
+
+    new = Proposal.objects.create(
+        company=company,
+        customer=source.customer,
+        service_title=f"{source.service_title} (cópia)",
+        description=source.description,
+        warranty=source.warranty,
+        deadline=source.deadline,
+        payment_terms=source.payment_terms,
+        notes=source.notes,
+        installation_fee=source.installation_fee,
+        discount=source.discount,
+        valid_until=source.valid_until,
+    )
+    ProposalItem.objects.bulk_create([
+        ProposalItem(
+            proposal=new,
+            title=item.title,
+            description=item.description,
+            quantity=item.quantity,
+            unit_price=item.unit_price,
+            sort_order=item.sort_order,
+        )
+        for item in source.items.all()
+    ])
+    messages.success(request, f"Proposta duplicada como #{new.number}.")
+    return redirect("proposal_edit", pk=new.pk)
+
+
+@login_required
+def proposal_send_whatsapp(request, pk):
+    if request.method != "POST":
+        raise Http404
+
+    company = get_object_or_404(CompanyProfile, user=request.user)
+    proposal = get_object_or_404(Proposal.objects.select_related("customer"), pk=pk, company=company)
+
+    if proposal.status == Proposal.Status.DRAFT:
+        proposal.status = Proposal.Status.SENT
+        proposal.sent_at = timezone.now()
+        proposal.save(update_fields=["status", "sent_at", "updated_at"])
+        ProposalEvent.objects.create(proposal=proposal, event=ProposalEvent.Event.SENT)
+
+    url = request.build_absolute_uri(reverse("public_proposal", args=[proposal.public_token]))
+    text = (
+        f"Olá, {proposal.customer.name}! Preparei sua proposta "
+        f"#{proposal.number} com todos os detalhes. Você pode visualizar aqui:\n\n{url}\n\n"
+        "Qualquer dúvida, estou à disposição."
+    )
+    phone = _digits(proposal.customer.phone)
+    wa = f"https://wa.me/{phone}?text={quote(text)}" if phone else f"https://wa.me/?text={quote(text)}"
+    return HttpResponseRedirect(wa)
+
+
+def public_proposal(request, token):
+    proposal = get_object_or_404(
+        Proposal.objects.select_related("company", "customer").prefetch_related("items"),
+        public_token=token,
+    )
+
+    if proposal.status not in {Proposal.Status.ACCEPTED, Proposal.Status.DECLINED, Proposal.Status.EXPIRED}:
+        proposal.mark_viewed()
+        ProposalEvent.objects.create(proposal=proposal, event=ProposalEvent.Event.VIEWED)
+
+    company_whatsapp = _digits(proposal.company.whatsapp or proposal.company.phone)
+    question_text = quote(
+        f"Olá! Tenho uma dúvida sobre a proposta #{proposal.number} enviada para {proposal.customer.name}."
+    )
+    whatsapp_url = f"https://wa.me/{company_whatsapp}?text={question_text}" if company_whatsapp else "#"
+
+    return render(request, "core/public_proposal.html", {
+        "proposal": proposal,
+        "whatsapp_url": whatsapp_url,
+    })
+
+
+@transaction.atomic
+def public_accept(request, token):
+    if request.method != "POST":
+        raise Http404
+    proposal = get_object_or_404(Proposal, public_token=token)
+
+    if proposal.status not in {Proposal.Status.DECLINED, Proposal.Status.EXPIRED}:
+        proposal.status = Proposal.Status.ACCEPTED
+        proposal.accepted_at = timezone.now()
+        proposal.save(update_fields=["status", "accepted_at", "updated_at"])
+        ProposalEvent.objects.create(proposal=proposal, event=ProposalEvent.Event.ACCEPTED)
+
+    return redirect("public_proposal", token=token)
+
+
+@transaction.atomic
+def public_decline(request, token):
+    if request.method != "POST":
+        raise Http404
+    proposal = get_object_or_404(Proposal, public_token=token)
+
+    if proposal.status != Proposal.Status.ACCEPTED:
+        proposal.status = Proposal.Status.DECLINED
+        proposal.declined_at = timezone.now()
+        proposal.save(update_fields=["status", "declined_at", "updated_at"])
+        ProposalEvent.objects.create(proposal=proposal, event=ProposalEvent.Event.DECLINED)
+
+    return redirect("public_proposal", token=token)

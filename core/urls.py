@@ -1,0 +1,22 @@
+from django.urls import path
+from . import views
+
+urlpatterns = [
+    path("", views.dashboard, name="dashboard"),
+    path("cadastro/", views.signup, name="signup"),
+    path("empresa/", views.company_settings, name="company_settings"),
+
+    path("clientes/", views.customer_list, name="customer_list"),
+    path("clientes/novo/", views.customer_create, name="customer_create"),
+
+    path("propostas/", views.proposal_list, name="proposal_list"),
+    path("propostas/nova/", views.proposal_create, name="proposal_create"),
+    path("propostas/<int:pk>/", views.proposal_detail, name="proposal_detail"),
+    path("propostas/<int:pk>/editar/", views.proposal_edit, name="proposal_edit"),
+    path("propostas/<int:pk>/duplicar/", views.proposal_duplicate, name="proposal_duplicate"),
+    path("propostas/<int:pk>/whatsapp/", views.proposal_send_whatsapp, name="proposal_send_whatsapp"),
+
+    path("p/<uuid:token>/", views.public_proposal, name="public_proposal"),
+    path("p/<uuid:token>/aceitar/", views.public_accept, name="public_accept"),
+    path("p/<uuid:token>/recusar/", views.public_decline, name="public_decline"),
+]
