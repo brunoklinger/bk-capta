@@ -9,6 +9,7 @@
   <style>:root{--company-primary:{{ proposal.company.primary_color }};--company-secondary:{{ proposal.company.secondary_color }};}</style>
 </head>
 <body class="public-body">
+  {% with labels=proposal.company.proposal_labels %}
   <header class="public-hero">
     <div class="public-wrap company-brand">
       {% if proposal.company.logo %}<img src="{{ proposal.company.logo.url }}" alt="Logo {{ proposal.company.trade_name }}">
@@ -21,32 +22,32 @@
   <main class="public-card">
     <section class="public-section">
       <div class="public-intro">
-        <div><div class="eyebrow">Proposta comercial #{{ proposal.number }}</div><h2>{{ proposal.service_title }}</h2><p class="muted">Preparada especialmente para <strong>{{ proposal.customer.name }}</strong>.</p></div>
+        <div><div class="eyebrow">{{ labels.proposal_heading }} #{{ proposal.number }}</div><h2>{{ proposal.service_title }}</h2><p class="muted">Preparada especialmente para <strong>{{ proposal.customer.name }}</strong>.</p></div>
         <div class="investment"><div class="eyebrow">Investimento total</div><strong>R$ {{ proposal.total|floatformat:2 }}</strong><small>{% if proposal.valid_until %}Proposta válida até {{ proposal.valid_until|date:"d/m/Y" }}{% else %}Confira abaixo os itens e as condições.{% endif %}</small></div>
       </div>
       {% if proposal.description %}<div class="proposal-description"><p>{{ proposal.description|linebreaksbr }}</p></div>{% endif %}
     </section>
     <section class="public-section">
-      <h2>O que está incluído</h2>
+      <h2>{{ labels.items_heading }}</h2>
       {% for item in proposal.items.all %}
         <div class="public-item"><div><strong>{{ item.title }}</strong>{% if item.description %}<small>{{ item.description|linebreaksbr }}</small>{% endif %}</div><div class="item-price"><strong>R$ {{ item.total|floatformat:2 }}</strong><small>{{ item.quantity }} × R$ {{ item.unit_price|floatformat:2 }}</small></div></div>
       {% empty %}<p class="muted">O serviço está descrito no resumo desta proposta.</p>{% endfor %}
     </section>
     <section class="public-section">
-      <h2>Condições da proposta</h2>
+      <h2>{{ labels.conditions_heading }}</h2>
       <div class="terms-grid">
-        <div class="term"><span>Garantia</span><strong>{{ proposal.warranty|default:"Consulte condições" }}</strong></div>
-        <div class="term"><span>Prazo de execução</span><strong>{{ proposal.deadline|default:"A combinar" }}</strong></div>
-        <div class="term"><span>Pagamento</span><strong>{{ proposal.payment_terms|default:"A combinar" }}</strong></div>
-        <div class="term"><span>Validade da proposta</span><strong>{{ proposal.valid_until|date:"d/m/Y"|default:"Consulte condições" }}</strong></div>
+        <div class="term"><span>{{ labels.warranty }}</span><strong>{{ proposal.warranty|default:"Consulte condições" }}</strong></div>
+        <div class="term"><span>{{ labels.deadline }}</span><strong>{{ proposal.deadline|default:"A combinar" }}</strong></div>
+        <div class="term"><span>{{ labels.payment_terms }}</span><strong>{{ proposal.payment_terms|default:"A combinar" }}</strong></div>
+        <div class="term"><span>{{ labels.validity }}</span><strong>{{ proposal.valid_until|date:"d/m/Y"|default:"Consulte condições" }}</strong></div>
       </div>
     </section>
     <section class="public-section">
-      <h2>Resumo do investimento</h2>
+      <h2>{{ labels.summary_heading }}</h2>
       <div class="totals">
         <div class="total-row"><span>Itens</span><strong>R$ {{ proposal.items_subtotal|floatformat:2 }}</strong></div>
-        {% if proposal.installation_fee %}<div class="total-row"><span>Instalação / serviço</span><strong>R$ {{ proposal.installation_fee|floatformat:2 }}</strong></div>{% endif %}
-        {% if proposal.discount %}<div class="total-row"><span>Desconto</span><strong>− R$ {{ proposal.discount|floatformat:2 }}</strong></div>{% endif %}
+        {% if proposal.installation_fee %}<div class="total-row"><span>{{ labels.additional_service }}</span><strong>R$ {{ proposal.installation_fee|floatformat:2 }}</strong></div>{% endif %}
+        {% if proposal.discount %}<div class="total-row"><span>{{ labels.discount }}</span><strong>− R$ {{ proposal.discount|floatformat:2 }}</strong></div>{% endif %}
         <div class="total-row grand"><span>Investimento total</span><span>R$ {{ proposal.total|floatformat:2 }}</span></div>
       </div>
     </section>
@@ -58,13 +59,14 @@
       {% else %}
         <h2>Vamos dar o próximo passo?</h2><p>Revise os itens e as condições acima. Quando estiver pronto, confirme sua aprovação.</p>
         <div class="decision-actions">
-          <form method="post" action="{% url 'public_accept' proposal.public_token %}">{% csrf_token %}<button class="btn primary" type="submit">Aceitar proposta</button></form>
-          {% if whatsapp_url != "#" %}<a class="btn" href="{{ whatsapp_url }}">Tenho uma dúvida</a>{% endif %}
+          <form method="post" action="{% url 'public_accept' proposal.public_token %}">{% csrf_token %}<button class="btn primary" type="submit">{{ labels.accept_cta }}</button></form>
+          {% if whatsapp_url != "#" %}<a class="btn" href="{{ whatsapp_url }}">{{ labels.question_cta }}</a>{% endif %}
         </div>
         <form class="decline-form" method="post" action="{% url 'public_decline' proposal.public_token %}">{% csrf_token %}<button class="btn decline" type="submit">Não tenho interesse</button></form>
       {% endif %}
     </section>
   </main>
   <footer class="public-footer">{% if proposal.company.address %}{{ proposal.company.address }}<br>{% endif %}Proposta digital criada com <strong>BK Capta</strong>.</footer>
+  {% endwith %}
 </body>
 </html>
