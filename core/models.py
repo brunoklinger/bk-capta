@@ -1,9 +1,10 @@
 import uuid
 from decimal import Decimal
+
 from django.contrib.auth.models import User
-from django.core.validators import RegexValidator
 from django.core.exceptions import ValidationError
-from django.db import models, transaction, router
+from django.core.validators import RegexValidator
+from django.db import models, router, transaction
 from django.db.models.functions import Greatest
 from django.utils import timezone
 
@@ -12,6 +13,56 @@ hex_color_validator = RegexValidator(
     regex=r"^#[0-9A-Fa-f]{6}$",
     message="Use uma cor hexadecimal no formato #071A3A.",
 )
+
+
+DEFAULT_PROPOSAL_LABELS = {
+    "customer": "Cliente",
+    "service_title": "Título da proposta",
+    "description": "Descrição",
+    "warranty": "Garantia",
+    "deadline": "Prazo",
+    "payment_terms": "Condições de pagamento",
+    "additional_service": "Serviço adicional",
+    "discount": "Desconto",
+    "validity": "Validade",
+    "notes": "Observações finais",
+    "proposal_heading": "Proposta comercial",
+    "items_heading": "O que está incluído",
+    "conditions_heading": "Condições da proposta",
+    "summary_heading": "Resumo do investimento",
+    "accept_cta": "Aceitar proposta",
+    "question_cta": "Tenho uma dúvida",
+}
+
+
+class ProposalTemplate(models.Model):
+    """Configuração de apresentação por segmento, sem regras setoriais no motor."""
+
+    name = models.CharField("Nome do modelo", max_length=120)
+    slug = models.SlugField("Identificador", max_length=80, unique=True)
+    segment = models.CharField("Segmento", max_length=80, blank=True)
+    description = models.TextField("Descrição", blank=True)
+    labels = models.JSONField(
+        "Textos e rótulos",
+        default=dict,
+        blank=True,
+        help_text="Sobrescreve rótulos padrão da proposta. Ex.: items_heading, warranty.",
+    )
+    defaults = models.JSONField(
+        "Valores padrão",
+        default=dict,
+        blank=True,
+        help_text="Valores iniciais para campos da proposta. Ex.: warranty, deadline, payment_terms.",
+    )
+    is_active = models.BooleanField("Ativo", default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["segment", "name"]
+
+    def __str__(self):
+        return f"{self.name} — {self.segment}" if self.segment else self.name
 
 
 class CompanyProfile(models.Model):
@@ -29,7 +80,43 @@ class CompanyProfile(models.Model):
     logo = models.ImageField("Logo", upload_to="logos/", blank=True, null=True)
     primary_color = models.CharField("Cor principal", max_length=7, default="#071A3A", validators=[hex_color_validator])
     secondary_color = models.CharField("Cor secundária", max_length=7, default="#00D4FF", validators=[hex_color_validator])
+    business_segment = models.CharField(
+        "Segmento de atuação",
+        max_length=80,
+        blank=True,
+        help_text="Ex.: Climatização, energia solar, móveis planejados, gráfica, marketing.",
+    )
+    proposal_template = models.ForeignKey(
+        ProposalTemplate,
+        on_delete=models.SET_NULL,
+        related_name="companies",
+        verbose_name="Modelo de proposta",
+        blank=True,
+        null=True,
+        help_text="Opcional. Personaliza textos e valores padrão sem alterar o motor do sistema.",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
+
+    @property
+    def proposal_labels(self):
+        labels = DEFAULT_PROPOSAL_LABELS.copy()
+        if self.proposal_template_id:
+            configured = self.proposal_template.labels or {}
+            labels.update({
+                key: str(value)
+                for key, value in configured.items()
+                if key in labels and value not in (None, "")
+            })
+        return labels
+
+    @property
+    def proposal_defaults(self):
+        if not self.proposal_template_id:
+            return {}
+        defaults = self.proposal_template.defaults or {}
+        if not isinstance(defaults, dict):
+            return {}
+        return defaults.copy()
 
     def save(self, *args, **kwargs):
         if not self._state.adding and kwargs.get("update_fields") is None:
@@ -72,18 +159,23 @@ class Proposal(models.Model):
         EXPIRED = "EXPIRED", "Expirada"
 
     company = models.ForeignKey(CompanyProfile, on_delete=models.CASCADE, related_name="proposals")
-    customer = models.ForeignKey(Customer, on_delete=models.PROTECT, related_name="proposals")
+    customer = models.ForeignKey(
+        Customer,
+        on_delete=models.PROTECT,
+        related_name="proposals",
+        verbose_name="Cliente",
+    )
     number = models.PositiveIntegerField("Número")
     public_token = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
 
-    service_title = models.CharField("Título do serviço", max_length=180)
+    service_title = models.CharField("Título da proposta", max_length=180)
     description = models.TextField("Descrição", blank=True)
     warranty = models.CharField("Garantia", max_length=180, blank=True)
     deadline = models.CharField("Prazo", max_length=180, blank=True)
     payment_terms = models.CharField("Condições de pagamento", max_length=255, blank=True)
     notes = models.TextField("Observações finais", blank=True)
 
-    installation_fee = models.DecimalField("Instalação / serviço", max_digits=12, decimal_places=2, default=0)
+    installation_fee = models.DecimalField("Serviço adicional", max_digits=12, decimal_places=2, default=0)
     discount = models.DecimalField("Desconto", max_digits=12, decimal_places=2, default=0)
 
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.DRAFT)
@@ -196,7 +288,7 @@ class Proposal(models.Model):
 
 class ProposalItem(models.Model):
     proposal = models.ForeignKey(Proposal, on_delete=models.CASCADE, related_name="items")
-    title = models.CharField("Item / equipamento", max_length=180)
+    title = models.CharField("Item / serviço", max_length=180)
     description = models.CharField("Descrição curta", max_length=255, blank=True)
     quantity = models.DecimalField("Qtd.", max_digits=10, decimal_places=2, default=1)
     unit_price = models.DecimalField("Valor unitário", max_digits=12, decimal_places=2, default=0)
