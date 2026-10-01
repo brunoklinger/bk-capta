@@ -5,11 +5,12 @@ import re
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
-from django.db import transaction
+from django.db import DatabaseError, connection, transaction
 from django.db.models import Count, Sum, Q
-from django.http import Http404, HttpResponseRedirect
+from django.http import Http404, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.views.decorators.http import require_safe
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 
@@ -304,3 +305,17 @@ def public_decline(request, token):
     proposal.transition(Proposal.Status.DECLINED)
 
     return redirect("public_proposal", token=token)
+
+
+@require_safe
+def health(request):
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+            cursor.fetchone()
+    except DatabaseError:
+        response = JsonResponse({"status": "unavailable"}, status=503)
+    else:
+        response = JsonResponse({"status": "ok"})
+    response["Cache-Control"] = "no-store"
+    return response

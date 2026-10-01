@@ -1,4 +1,5 @@
 from django import forms
+from django.core.files.uploadedfile import UploadedFile
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import User
 from django.forms import inlineformset_factory
@@ -16,6 +17,12 @@ class SignUpForm(UserCreationForm):
 
 
 class CompanyProfileForm(forms.ModelForm):
+    def clean_logo(self):
+        logo = self.cleaned_data.get("logo")
+        if isinstance(logo, UploadedFile) and logo.size > 2 * 1024 * 1024:
+            raise forms.ValidationError("O logo deve ter no máximo 2 MB.")
+        return logo
+
     class Meta:
         model = CompanyProfile
         exclude = ("user", "created_at")

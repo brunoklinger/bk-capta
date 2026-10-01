@@ -1,16 +1,36 @@
 from pathlib import Path
 import os
+from urllib.parse import urlsplit
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 import dj_database_url
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
-SECRET_KEY = os.getenv("SECRET_KEY", "dev-only-change-me")
+# Preserve the local override used in Bloco 1; set both flags False in production.
 DEBUG = os.getenv("BKCAPTA_DEBUG", os.getenv("DEBUG", "True")).lower() == "true"
+SECRET_KEY = os.getenv("SECRET_KEY", "")
+if DEBUG:
+    SECRET_KEY = SECRET_KEY or "dev-only-change-me"
+elif (len(SECRET_KEY) < 50 or len(set(SECRET_KEY)) < 5
+      or SECRET_KEY.startswith("django-insecure-")):
+    raise ImproperlyConfigured("SECRET_KEY must be a strong random value of at least 50 characters in production.")
 
-ALLOWED_HOSTS = [x.strip() for x in os.getenv("ALLOWED_HOSTS", "127.0.0.1,localhost").split(",") if x.strip()]
+ALLOWED_HOSTS = [x.strip() for x in os.getenv(
+    "ALLOWED_HOSTS", "127.0.0.1,localhost" if DEBUG else ""
+).split(",") if x.strip()]
 CSRF_TRUSTED_ORIGINS = [x.strip() for x in os.getenv("CSRF_TRUSTED_ORIGINS", "").split(",") if x.strip()]
+if not DEBUG:
+    if not ALLOWED_HOSTS or any("*" in host for host in ALLOWED_HOSTS):
+        raise ImproperlyConfigured("Set explicit ALLOWED_HOSTS in production; wildcards are not allowed.")
+    if not CSRF_TRUSTED_ORIGINS:
+        raise ImproperlyConfigured("Set CSRF_TRUSTED_ORIGINS to the public HTTPS origins in production.")
+    for origin in CSRF_TRUSTED_ORIGINS:
+        parsed = urlsplit(origin)
+        if (parsed.scheme != "https" or not parsed.netloc or parsed.path
+                or parsed.query or parsed.fragment or parsed.username or "*" in origin):
+            raise ImproperlyConfigured("CSRF_TRUSTED_ORIGINS must contain explicit HTTPS origins without a path.")
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -52,10 +72,14 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "bkcapta.wsgi.application"
 
+database_url = os.getenv("DATABASE_URL", "")
+if not DEBUG and not database_url.startswith(("postgres://", "postgresql://")):
+    raise ImproperlyConfigured("Set DATABASE_URL to a PostgreSQL database in production.")
 DATABASES = {
-    "default": dj_database_url.config(
-        default=os.getenv("DATABASE_URL", f"sqlite:///{BASE_DIR / 'db.sqlite3'}"),
+    "default": dj_database_url.parse(
+        database_url or f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
         conn_max_age=600,
+        conn_health_checks=True,
     )
 }
 
@@ -79,7 +103,7 @@ STORAGES = {
 }
 
 MEDIA_URL = "/media/"
-MEDIA_ROOT = BASE_DIR / "media"
+MEDIA_ROOT = Path(os.getenv("MEDIA_ROOT", str(BASE_DIR / "media")))
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
@@ -88,3 +112,13 @@ LOGIN_REDIRECT_URL = "dashboard"
 LOGOUT_REDIRECT_URL = "login"
 
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+# The HTTPS proxy must strip client-supplied X-Forwarded-Proto and set it itself.
+SECURE_SSL_REDIRECT = not DEBUG
+SECURE_REDIRECT_EXEMPT = [r"^health/$"]
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+SECURE_HSTS_SECONDS = 0 if DEBUG else 3600
+# Enable only when HTTPS is verified for every subdomain and preload is intended.
+SECURE_HSTS_INCLUDE_SUBDOMAINS = False
+SECURE_HSTS_PRELOAD = False
