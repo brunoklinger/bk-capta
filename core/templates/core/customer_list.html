@@ -1,7 +1,7 @@
 {% extends "core/base.html" %}
 {% block content %}
 <div class="page-head">
-  <div><div class="eyebrow">CLIENTES</div><h1>Seus clientes</h1></div>
+  <div><div class="eyebrow">CLIENTES</div><h1>Seus clientes</h1><p>Os contatos que fazem parte das suas próximas propostas.</p></div>
   <a class="btn primary" href="{% url 'customer_create' %}">+ Novo cliente</a>
 </div>
 <section class="panel">
@@ -14,7 +14,7 @@
       {% endfor %}
     </div>
   {% else %}
-    <div class="empty"><p>Nenhum cliente cadastrado.</p></div>
+    <div class="empty"><h3>Seu próximo negócio começa com um contato.</h3><p>Nenhum cliente cadastrado. Adicione o primeiro para preparar uma proposta.</p><a class="btn primary" href="{% url 'customer_create' %}">Cadastrar cliente</a></div>
   {% endif %}
 </section>
 {% endblock %}

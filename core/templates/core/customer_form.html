@@ -4,6 +4,6 @@
 <form method="post" class="panel form-panel">
   {% csrf_token %}
   <div class="form-grid">{{ form.as_div }}</div>
-  <button class="btn primary" type="submit">Salvar cliente</button>
+  <div class="actions form-actions"><button class="btn primary" type="submit">Salvar cliente</button></div>
 </form>
 {% endblock %}

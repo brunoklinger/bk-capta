@@ -13,10 +13,11 @@
       <span class="brand-mark">BK</span><span>Capta</span>
     </a>
     {% if user.is_authenticated %}
-      <nav>
-        <a href="{% url 'proposal_list' %}">Propostas</a>
-        <a href="{% url 'customer_list' %}">Clientes</a>
-        <a href="{% url 'company_settings' %}">Empresa</a>
+      <nav aria-label="Navegação principal">
+        <a class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}" href="{% url 'dashboard' %}">Painel</a>
+        <a class="{% if 'proposal' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'proposal_list' %}">Propostas</a>
+        <a class="{% if 'customer' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'customer_list' %}">Clientes</a>
+        <a class="{% if 'company' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'company_settings' %}">Empresa</a>
         <form method="post" action="{% url 'logout' %}" class="inline">
           {% csrf_token %}
           <button class="nav-button" type="submit">Sair</button>
@@ -28,7 +29,7 @@
   <main class="container">
     {% if messages %}
       <div class="messages">
-        {% for message in messages %}<div class="message">{{ message }}</div>{% endfor %}
+        {% for message in messages %}<div class="message {{ message.tags }}" role="status">{{ message }}</div>{% endfor %}
       </div>
     {% endif %}
     {% block content %}{% endblock %}

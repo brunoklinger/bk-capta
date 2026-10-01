@@ -3,13 +3,18 @@
 <div class="page-head">
   <div>
     <div class="eyebrow">IDENTIDADE DA EMPRESA</div>
-    <h1>Personalização padrão</h1>
+    <h1>Identidade da empresa</h1>
     <p>Você configura uma vez. Todas as próximas propostas usam esses dados.</p>
   </div>
 </div>
+
+<section class="panel company-preview">
+  {% if company.logo %}<img src="{{ company.logo.url }}" alt="Logo {{ company.trade_name }}">{% endif %}
+  <div><h2>{{ company.trade_name }}</h2><p>Sua marca no cabeçalho de cada proposta enviada.</p></div>
+</section>
 <form method="post" enctype="multipart/form-data" class="panel form-panel">
   {% csrf_token %}
   <div class="form-grid">{{ form.as_div }}</div>
-  <button class="btn primary" type="submit">Salvar empresa</button>
+  <div class="actions form-actions"><button class="btn primary" type="submit">Salvar empresa</button></div>
 </form>
 {% endblock %}

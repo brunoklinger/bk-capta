@@ -1,104 +1,70 @@
+{% load static %}
 <!doctype html>
 <html lang="pt-br">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Proposta #{{ proposal.number }} — {{ proposal.company.trade_name }}</title>
-  <style>
-    :root{
-      --primary: {{ proposal.company.primary_color }};
-      --secondary: {{ proposal.company.secondary_color }};
-      --ink:#0b1631;--muted:#65738d;--bg:#f4f7fb;--card:#fff;--border:#e4eaf3;--success:#14b86e;
-    }
-    *{box-sizing:border-box}body{margin:0;font-family:Inter,Arial,sans-serif;background:var(--bg);color:var(--ink)}
-    .hero{background:linear-gradient(135deg,var(--primary),#102d64);color:#fff;padding:28px 18px 72px}
-    .wrap{max-width:850px;margin:0 auto}.brand{display:flex;align-items:center;gap:14px}.brand img{width:72px;height:72px;object-fit:contain;background:white;border-radius:14px;padding:6px}
-    .brand h1{font-size:22px;margin:0}.brand p{margin:4px 0 0;opacity:.76;font-size:13px}
-    .proposal-card{max-width:850px;margin:-48px auto 26px;background:white;border:1px solid var(--border);border-radius:22px;overflow:hidden;box-shadow:0 18px 50px rgba(7,26,58,.10)}
-    .section{padding:24px;border-bottom:1px solid var(--border)}.section:last-child{border:0}
-    .eyebrow{font-size:12px;font-weight:800;letter-spacing:.14em;color:var(--secondary);text-transform:uppercase}
-    h2{font-size:28px;margin:8px 0 8px}.muted{color:var(--muted)}
-    .meta{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:18px}.meta div{background:#f8fafc;border:1px solid var(--border);border-radius:14px;padding:14px}.meta span{display:block;color:var(--muted);font-size:12px}.meta strong{display:block;margin-top:4px}
-    .item{display:grid;grid-template-columns:1fr auto;gap:12px;padding:16px 0;border-bottom:1px solid var(--border)}.item:last-child{border:0}.item small{display:block;color:var(--muted);margin-top:5px}.item-price{text-align:right}
-    .totals{margin-left:auto;max-width:420px}.total-row{display:flex;justify-content:space-between;gap:20px;padding:8px 0}.grand{margin-top:8px;padding:15px 0;border-top:2px solid var(--border);font-size:22px;font-weight:900}
-    .actions{display:grid;gap:10px}.btn{border:0;border-radius:14px;padding:16px 18px;font-weight:900;font-size:16px;text-decoration:none;text-align:center;cursor:pointer}.accept{background:var(--success);color:white}.question{background:var(--primary);color:white}.decline{background:#fff;color:#7c889b;border:1px solid var(--border)}
-    .accepted{background:#eafaf2;border:1px solid #b8ecd2;color:#087344;padding:18px;border-radius:15px;font-weight:800;text-align:center}.declined{background:#fff1f2;border:1px solid #fecdd3;color:#9f1239;padding:18px;border-radius:15px;font-weight:800;text-align:center}
-    footer{text-align:center;color:#8b96a8;padding:10px 20px 35px;font-size:12px}
-    @media(max-width:560px){.hero{padding-top:20px}.meta{grid-template-columns:1fr}.section{padding:19px}h2{font-size:24px}.brand img{width:58px;height:58px}.proposal-card{margin-left:12px;margin-right:12px}.item{grid-template-columns:1fr}.item-price{text-align:left}}
-  </style>
+  <link rel="stylesheet" href="{% static 'core/app.css' %}">
+  <style>:root{--company-primary:{{ proposal.company.primary_color }};--company-secondary:{{ proposal.company.secondary_color }};}</style>
 </head>
-<body>
-  <header class="hero">
-    <div class="wrap">
-      <div class="brand">
-        {% if proposal.company.logo %}<img src="{{ proposal.company.logo.url }}" alt="Logo {{ proposal.company.trade_name }}">{% endif %}
-        <div>
-          <h1>{{ proposal.company.trade_name }}</h1>
-          <p>{% if proposal.company.cnpj %}CNPJ {{ proposal.company.cnpj }} • {% endif %}{{ proposal.company.phone }}</p>
-        </div>
+<body class="public-body">
+  <header class="public-hero">
+    <div class="public-wrap company-brand">
+      {% if proposal.company.logo %}<img src="{{ proposal.company.logo.url }}" alt="Logo {{ proposal.company.trade_name }}">
+      {% else %}<span class="company-monogram" aria-hidden="true">{{ proposal.company.trade_name|first|upper }}</span>{% endif %}
+      <div><h1>{{ proposal.company.trade_name }}</h1>
+        {% if proposal.company.cnpj or proposal.company.phone %}<p>{% if proposal.company.cnpj %}CNPJ {{ proposal.company.cnpj }}{% endif %}{% if proposal.company.cnpj and proposal.company.phone %} · {% endif %}{{ proposal.company.phone }}</p>{% endif %}
       </div>
     </div>
   </header>
-
-  <main class="proposal-card">
-    <section class="section">
-      <div class="eyebrow">Proposta comercial #{{ proposal.number }}</div>
-      <h2>{{ proposal.service_title }}</h2>
-      <p class="muted">Preparada especialmente para <strong>{{ proposal.customer.name }}</strong>.</p>
-      {% if proposal.description %}<p>{{ proposal.description|linebreaksbr }}</p>{% endif %}
-      <div class="meta">
-        <div><span>Garantia</span><strong>{{ proposal.warranty|default:"Consulte condições" }}</strong></div>
-        <div><span>Prazo</span><strong>{{ proposal.deadline|default:"A combinar" }}</strong></div>
-        <div><span>Pagamento</span><strong>{{ proposal.payment_terms|default:"A combinar" }}</strong></div>
-        <div><span>Validade</span><strong>{{ proposal.valid_until|date:"d/m/Y"|default:"Consulte condições" }}</strong></div>
+  <main class="public-card">
+    <section class="public-section">
+      <div class="public-intro">
+        <div><div class="eyebrow">Proposta comercial #{{ proposal.number }}</div><h2>{{ proposal.service_title }}</h2><p class="muted">Preparada especialmente para <strong>{{ proposal.customer.name }}</strong>.</p></div>
+        <div class="investment"><div class="eyebrow">Investimento total</div><strong>R$ {{ proposal.total|floatformat:2 }}</strong><small>{% if proposal.valid_until %}Proposta válida até {{ proposal.valid_until|date:"d/m/Y" }}{% else %}Confira abaixo os itens e as condições.{% endif %}</small></div>
+      </div>
+      {% if proposal.description %}<div class="proposal-description"><p>{{ proposal.description|linebreaksbr }}</p></div>{% endif %}
+    </section>
+    <section class="public-section">
+      <h2>O que está incluído</h2>
+      {% for item in proposal.items.all %}
+        <div class="public-item"><div><strong>{{ item.title }}</strong>{% if item.description %}<small>{{ item.description|linebreaksbr }}</small>{% endif %}</div><div class="item-price"><strong>R$ {{ item.total|floatformat:2 }}</strong><small>{{ item.quantity }} × R$ {{ item.unit_price|floatformat:2 }}</small></div></div>
+      {% empty %}<p class="muted">O serviço está descrito no resumo desta proposta.</p>{% endfor %}
+    </section>
+    <section class="public-section">
+      <h2>Condições da proposta</h2>
+      <div class="terms-grid">
+        <div class="term"><span>Garantia</span><strong>{{ proposal.warranty|default:"Consulte condições" }}</strong></div>
+        <div class="term"><span>Prazo de execução</span><strong>{{ proposal.deadline|default:"A combinar" }}</strong></div>
+        <div class="term"><span>Pagamento</span><strong>{{ proposal.payment_terms|default:"A combinar" }}</strong></div>
+        <div class="term"><span>Validade da proposta</span><strong>{{ proposal.valid_until|date:"d/m/Y"|default:"Consulte condições" }}</strong></div>
       </div>
     </section>
-
-    <section class="section">
-      <div class="eyebrow">Itens da proposta</div>
-      {% for item in proposal.items.all %}
-        <div class="item">
-          <div><strong>{{ item.title }}</strong>{% if item.description %}<small>{{ item.description }}</small>{% endif %}</div>
-          <div class="item-price"><strong>R$ {{ item.total|floatformat:2 }}</strong><small>{{ item.quantity }} × R$ {{ item.unit_price|floatformat:2 }}</small></div>
-        </div>
-      {% endfor %}
-    </section>
-
-    <section class="section">
+    <section class="public-section">
+      <h2>Resumo do investimento</h2>
       <div class="totals">
         <div class="total-row"><span>Itens</span><strong>R$ {{ proposal.items_subtotal|floatformat:2 }}</strong></div>
         {% if proposal.installation_fee %}<div class="total-row"><span>Instalação / serviço</span><strong>R$ {{ proposal.installation_fee|floatformat:2 }}</strong></div>{% endif %}
-        {% if proposal.discount %}<div class="total-row"><span>Desconto</span><strong>- R$ {{ proposal.discount|floatformat:2 }}</strong></div>{% endif %}
+        {% if proposal.discount %}<div class="total-row"><span>Desconto</span><strong>− R$ {{ proposal.discount|floatformat:2 }}</strong></div>{% endif %}
         <div class="total-row grand"><span>Investimento total</span><span>R$ {{ proposal.total|floatformat:2 }}</span></div>
       </div>
     </section>
-
-    {% if proposal.notes %}
-      <section class="section"><div class="eyebrow">Observações</div><p>{{ proposal.notes|linebreaksbr }}</p></section>
-    {% endif %}
-
-    <section class="section">
-      {% if proposal.status == "ACCEPTED" %}
-        <div class="accepted">✓ Proposta aceita. Obrigado!</div>
-      {% elif proposal.status == "DECLINED" %}
-        <div class="declined">Proposta recusada.</div>
+    {% if proposal.notes %}<section class="public-section"><div class="notes-block"><h2>Observações</h2><p>{{ proposal.notes|linebreaksbr }}</p></div></section>{% endif %}
+    <section class="public-section public-actions">
+      {% if proposal.status == "ACCEPTED" %}<div class="decision-message" role="status">✓ Proposta aceita. Obrigado pela confiança!</div>
+      {% elif proposal.status == "DECLINED" %}<div class="decision-message declined" role="status">Proposta recusada.</div>
+      {% elif proposal.status == "EXPIRED" %}<div class="decision-message expired" role="status">Esta proposta está expirada. Entre em contato com a empresa para consultar as condições atuais.</div>
       {% else %}
-        <div class="actions">
-          <form method="post" action="{% url 'public_accept' proposal.public_token %}">
-            {% csrf_token %}<button class="btn accept" style="width:100%" type="submit">✓ ACEITAR PROPOSTA</button>
-          </form>
-          {% if whatsapp_url != "#" %}<a class="btn question" href="{{ whatsapp_url }}">Tenho uma dúvida</a>{% endif %}
-          <form method="post" action="{% url 'public_decline' proposal.public_token %}">
-            {% csrf_token %}<button class="btn decline" style="width:100%" type="submit">Não tenho interesse</button>
-          </form>
+        <h2>Vamos dar o próximo passo?</h2><p>Revise os itens e as condições acima. Quando estiver pronto, confirme sua aprovação.</p>
+        <div class="decision-actions">
+          <form method="post" action="{% url 'public_accept' proposal.public_token %}">{% csrf_token %}<button class="btn primary" type="submit">Aceitar proposta</button></form>
+          {% if whatsapp_url != "#" %}<a class="btn" href="{{ whatsapp_url }}">Tenho uma dúvida</a>{% endif %}
         </div>
+        <form class="decline-form" method="post" action="{% url 'public_decline' proposal.public_token %}">{% csrf_token %}<button class="btn decline" type="submit">Não tenho interesse</button></form>
       {% endif %}
     </section>
   </main>
-
-  <footer>
-    {% if proposal.company.address %}{{ proposal.company.address }}<br>{% endif %}
-    Proposta digital criada com BK Capta.
-  </footer>
+  <footer class="public-footer">{% if proposal.company.address %}{{ proposal.company.address }}<br>{% endif %}Proposta digital criada com <strong>BK Capta</strong>.</footer>
 </body>
 </html>

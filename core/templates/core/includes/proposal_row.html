@@ -1,0 +1,4 @@
+<a class="proposal-row" href="{% url 'proposal_detail' proposal.pk %}">
+  <div><strong>#{{ proposal.number }} — {{ proposal.customer.name }}</strong><span>{{ proposal.service_title }}</span></div>
+  <div class="row-right"><strong>R$ {{ proposal.total|floatformat:2 }}</strong>{% include "core/includes/status_badge.html" %}</div>
+</a>

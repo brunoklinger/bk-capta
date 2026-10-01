@@ -1,29 +1,20 @@
 {% extends "core/base.html" %}
 {% block content %}
 <div class="page-head">
-  <div><div class="eyebrow">PROPOSTAS</div><h1>Orçamentos interativos</h1></div>
+  <div><div class="eyebrow">PROPOSTAS</div><h1>Suas propostas</h1><p>Acompanhe cada orçamento, do envio à aprovação.</p></div>
   <a class="btn primary" href="{% url 'proposal_create' %}">+ Nova proposta</a>
 </div>
-<div class="filterbar">
+<nav class="filterbar" aria-label="Filtrar propostas por status">
   <a class="{% if not current_status %}active{% endif %}" href="{% url 'proposal_list' %}">Todas</a>
   {% for value, label in status_choices %}
     <a class="{% if current_status == value %}active{% endif %}" href="?status={{ value }}">{{ label }}</a>
   {% endfor %}
-</div>
+</nav>
 <section class="panel">
   {% if proposals %}
   <div class="proposal-list">
     {% for proposal in proposals %}
-      <a class="proposal-row" href="{% url 'proposal_detail' proposal.pk %}">
-        <div>
-          <strong>#{{ proposal.number }} — {{ proposal.customer.name }}</strong>
-          <span>{{ proposal.service_title }}</span>
-        </div>
-        <div class="row-right">
-          <strong>R$ {{ proposal.total|floatformat:2 }}</strong>
-          <span class="badge {{ proposal.status|lower }}">{{ proposal.get_status_display }}</span>
-        </div>
-      </a>
+      {% include "core/includes/proposal_row.html" %}
     {% endfor %}
   </div>
   {% else %}
