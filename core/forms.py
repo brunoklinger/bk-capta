@@ -1,3 +1,7 @@
+import calendar
+import re
+from datetime import timedelta
+
 from django import forms
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import User
@@ -15,6 +19,51 @@ from .models import (
     ProposalTemplate,
     ServiceRecord,
 )
+
+
+def _add_calendar_months(value, months):
+    total = (value.year * 12 + value.month - 1) + months
+    year, month_index = divmod(total, 12)
+    month = month_index + 1
+    day = min(value.day, calendar.monthrange(year, month)[1])
+    return value.replace(year=year, month=month, day=day)
+
+
+def warranty_end_date(service_date, warranty_text):
+    """Converte garantias simples (dias/meses/anos) em uma data final."""
+    if not service_date or not warranty_text:
+        return None
+    normalized = warranty_text.strip().lower()
+    normalized = (
+        normalized.replace("ê", "e")
+        .replace("é", "e")
+        .replace("á", "a")
+        .replace("ã", "a")
+        .replace("ç", "c")
+    )
+    match = re.search(r"(?P<value>\d+)\s*(?P<unit>dia(?:s)?|mes(?:es)?|ano(?:s)?)", normalized)
+    if not match:
+        return None
+    amount = int(match.group("value"))
+    unit = match.group("unit")
+    if unit.startswith("dia"):
+        return service_date + timedelta(days=amount)
+    if unit.startswith("mes"):
+        return _add_calendar_months(service_date, amount)
+    if unit.startswith("ano"):
+        return _add_calendar_months(service_date, amount * 12)
+    return None
+
+
+def proposal_asset_suggestion(proposal):
+    item = proposal.items.order_by("sort_order", "id").first()
+    if not item:
+        return proposal.service_title
+    title = (item.title or "").strip()
+    description = (item.description or "").strip()
+    if description and description.lower() not in title.lower():
+        return f"{title} {description}".strip()
+    return title or proposal.service_title
 
 
 class SignUpForm(UserCreationForm):
@@ -146,7 +195,8 @@ class WarrantyServiceForm(forms.Form):
     location = forms.CharField(label="Local de instalação / uso", max_length=255, required=False)
     service_date = forms.DateField(
         label="Data do serviço",
-        widget=forms.DateInput(attrs={"type": "date"}),
+        input_formats=["%Y-%m-%d"],
+        widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
     )
     service_title = forms.CharField(label="Serviço realizado", max_length=180)
     service_description = forms.CharField(
@@ -158,7 +208,8 @@ class WarrantyServiceForm(forms.Form):
     warranty_until = forms.DateField(
         label="Garantia válida até",
         required=False,
-        widget=forms.DateInput(attrs={"type": "date"}),
+        input_formats=["%Y-%m-%d"],
+        widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
     )
     notes = forms.CharField(
         label="Observações técnicas",
@@ -170,21 +221,45 @@ class WarrantyServiceForm(forms.Form):
         super().__init__(*args, **kwargs)
         self.company = company
         self.proposal = proposal
+        labels = company.proposal_labels
+        asset_label = labels["asset_label"]
+        self.fields["existing_asset"].label = f"{asset_label} existente"
+        self.fields["existing_asset"].empty_label = f"Cadastrar um novo {asset_label.lower()}"
+        self.fields["asset_name"].label = asset_label
+        self.fields["location"].label = labels["asset_location_label"]
         self.fields["existing_asset"].queryset = Asset.objects.filter(
             company=company,
             customer=proposal.customer,
             is_active=True,
         )
         if not self.is_bound:
-            self.fields["service_date"].initial = timezone.localdate()
+            service_date = timezone.localdate()
+            self.fields["service_date"].initial = service_date
+            self.fields["asset_name"].initial = proposal_asset_suggestion(proposal)
             self.fields["service_title"].initial = proposal.service_title
             self.fields["service_description"].initial = proposal.description
             self.fields["warranty_text"].initial = proposal.warranty
+            calculated_until = warranty_end_date(service_date, proposal.warranty)
+            if calculated_until:
+                self.fields["warranty_until"].initial = calculated_until
 
     def clean(self):
         cleaned = super().clean()
+        asset_label = self.company.proposal_labels["asset_label"]
         if not cleaned.get("existing_asset") and not cleaned.get("asset_name"):
-            self.add_error("asset_name", "Informe o equipamento/ativo ou selecione um já cadastrado.")
+            self.add_error(
+                "asset_name",
+                f"Informe {asset_label.lower()} ou selecione um já cadastrado.",
+            )
+        if (
+            cleaned.get("service_date")
+            and cleaned.get("warranty_text")
+            and not cleaned.get("warranty_until")
+        ):
+            cleaned["warranty_until"] = warranty_end_date(
+                cleaned["service_date"],
+                cleaned["warranty_text"],
+            )
         return cleaned
 
     @transaction.atomic
@@ -224,8 +299,8 @@ class ServiceRecordForm(forms.ModelForm):
             "notes",
         )
         widgets = {
-            "service_date": forms.DateInput(attrs={"type": "date"}),
-            "warranty_until": forms.DateInput(attrs={"type": "date"}),
+            "service_date": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+            "warranty_until": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
             "description": forms.Textarea(attrs={"rows": 4}),
             "notes": forms.Textarea(attrs={"rows": 3}),
         }
