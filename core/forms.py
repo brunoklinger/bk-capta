@@ -427,6 +427,8 @@ class ServiceRecordForm(forms.ModelForm):
             "description",
             "warranty_text",
             "warranty_until",
+            "maintenance_interval_months",
+            "maintenance_due_date",
             "notes",
         )
         widgets = {
