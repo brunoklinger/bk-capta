@@ -30,6 +30,7 @@
     <a class="copy-box" href="{{ public_url }}" target="_blank" rel="noopener">{{ public_url }}</a>
     <a class="btn wide" href="{{ public_url }}" target="_blank" rel="noopener">Visualizar como cliente</a>
     <a class="btn ghost wide" href="{{ qr_url }}" download="qr-historico.svg">Baixar QR Code (SVG)</a>
+    <a class="btn primary wide" href="{% url 'asset_label_print' asset.pk %}" target="_blank" rel="noopener">Gerar etiqueta para impressão</a>
   </section>
 </div>
 
