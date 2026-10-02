@@ -122,3 +122,20 @@ SECURE_HSTS_SECONDS = 0 if DEBUG else 3600
 # Enable only when HTTPS is verified for every subdomain and preload is intended.
 SECURE_HSTS_INCLUDE_SUBDOMAINS = False
 SECURE_HSTS_PRELOAD = False
+
+
+# Send server-side request exceptions to the platform logs without exposing them to users.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {
+        "console": {"class": "logging.StreamHandler"},
+    },
+    "loggers": {
+        "django.request": {
+            "handlers": ["console"],
+            "level": "ERROR",
+            "propagate": False,
+        },
+    },
+}
