@@ -17,6 +17,39 @@
 </div>
 
 
+{% if maintenance_candidates %}
+<section class="panel maintenance-panel">
+  <div class="panel-head">
+    <div>
+      <div class="eyebrow">RETORNO RECORRENTE</div>
+      <h2>Manutenções para retomar</h2>
+      <p class="muted small">Clientes com manutenção vencida ou prevista para os próximos 30 dias.</p>
+    </div>
+    <a href="{% url 'maintenance_list' %}">{{ maintenance_count }} pendente{{ maintenance_count|pluralize }}</a>
+  </div>
+  <div class="maintenance-list">
+    {% for schedule in maintenance_candidates %}
+      <div class="maintenance-row">
+        <div class="maintenance-copy">
+          <strong>{{ schedule.asset.customer.name }}</strong>
+          <span>{{ schedule.asset.name }}</span>
+          <small>
+            {{ schedule.due_date|date:"d/m/Y" }}
+            {% if schedule.is_overdue %} · atrasada{% else %} · próxima manutenção{% endif %}
+          </small>
+        </div>
+        <div class="maintenance-actions">
+          <form method="post" action="{% url 'maintenance_contact_whatsapp' schedule.pk %}" target="_blank">
+            {% csrf_token %}
+            <button class="btn whatsapp" type="submit">Chamar no WhatsApp</button>
+          </form>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
 {% if follow_up_candidates %}
 <section class="panel followup-panel">
   <div class="panel-head">
