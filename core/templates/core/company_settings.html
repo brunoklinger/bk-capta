@@ -4,13 +4,19 @@
   <div>
     <div class="eyebrow">IDENTIDADE DA EMPRESA</div>
     <h1>Identidade da empresa</h1>
-    <p>Você configura uma vez. Todas as próximas propostas usam esses dados.</p>
+    <p>Configure sua marca, seu segmento e, se quiser, um modelo de proposta. O motor permanece o mesmo para qualquer nicho.</p>
   </div>
 </div>
 
 <section class="panel company-preview">
   {% if company.logo %}<img src="{{ company.logo.url }}" alt="Logo {{ company.trade_name }}">{% endif %}
-  <div><h2>{{ company.trade_name }}</h2><p>Sua marca no cabeçalho de cada proposta enviada.</p></div>
+  <div>
+    <h2>{{ company.trade_name }}</h2>
+    <p>
+      Sua marca no cabeçalho de cada proposta enviada.
+      {% if company.business_segment %} Segmento atual: <strong>{{ company.business_segment }}</strong>.{% endif %}
+    </p>
+  </div>
 </section>
 <form method="post" enctype="multipart/form-data" class="panel form-panel">
   {% csrf_token %}
