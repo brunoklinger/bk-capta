@@ -22,6 +22,7 @@ urlpatterns = [
     path("garantias/", views.asset_list, name="asset_list"),
     path("garantias/<int:pk>/", views.asset_detail, name="asset_detail"),
     path("garantias/<int:pk>/novo-servico/", views.asset_service_create, name="asset_service_create"),
+    path("garantias/<int:pk>/etiqueta/", views.asset_label_print, name="asset_label_print"),
 
     path("p/<uuid:token>/", views.public_proposal, name="public_proposal"),
     path("p/<uuid:token>/aceitar/", views.public_accept, name="public_accept"),

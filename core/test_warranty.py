@@ -255,6 +255,41 @@ class DigitalWarrantyTests(TestCase):
         self.assertNotContains(response, self.customer.phone)
         self.assertNotContains(response, self.customer.document)
 
+
+    def test_printable_label_is_private_tenant_scoped_and_hides_customer_data(self):
+        asset = Asset.objects.create(
+            company=self.company,
+            customer=self.customer,
+            name="Split Etiqueta",
+            serial_number="EQ-QR-001",
+        )
+        url = reverse("asset_label_print", args=[asset.pk])
+
+        anonymous = self.client.get(url)
+        self.assertEqual(anonymous.status_code, 302)
+
+        self.client.force_login(self.user)
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Etiqueta 60 × 40 mm")
+        self.assertContains(response, "Split Etiqueta")
+        self.assertContains(response, "EQ-QR-001")
+        self.assertContains(response, reverse("asset_qr", args=[asset.public_token]))
+        self.assertContains(response, "Imprimir etiqueta")
+        for value in (
+            self.customer.name,
+            self.customer.phone,
+            self.customer.email,
+            self.customer.document,
+            self.customer.address,
+        ):
+            self.assertNotContains(response, value)
+
+        other_user = User.objects.create_user("label_other", password="Other-123!")
+        CompanyProfile.objects.create(user=other_user, trade_name="Outra empresa")
+        self.client.force_login(other_user)
+        self.assertEqual(self.client.get(url).status_code, 404)
+
     def test_qr_endpoint_returns_svg_for_public_history(self):
         asset = Asset.objects.create(
             company=self.company,

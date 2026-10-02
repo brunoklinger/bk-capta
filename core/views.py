@@ -393,6 +393,28 @@ def asset_detail(request, pk):
 
 
 @login_required
+def asset_label_print(request, pk):
+    company = get_object_or_404(CompanyProfile, user=request.user)
+    asset = get_object_or_404(
+        Asset.objects.select_related("company"),
+        pk=pk,
+        company=company,
+        is_active=True,
+    )
+    public_url = request.build_absolute_uri(
+        reverse("public_asset_history", args=[asset.public_token])
+    )
+    qr_url = reverse("asset_qr", args=[asset.public_token])
+    return render(request, "core/asset_label_print.html", {
+        "asset": asset,
+        "company": company,
+        "public_url": public_url,
+        "qr_url": qr_url,
+        "labels": company.proposal_labels,
+    })
+
+
+@login_required
 @transaction.atomic
 def proposal_warranty_create(request, pk):
     company = get_object_or_404(CompanyProfile, user=request.user)
