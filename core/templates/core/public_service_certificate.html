@@ -1,0 +1,93 @@
+{% load static %}
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Certificado de garantia · {{ company.trade_name }}</title>
+  <link rel="stylesheet" href="{% static 'core/app.css' %}">
+  <style>
+    :root{
+      --company-primary: {{ company.primary_color|default:"#071A3A" }};
+      --company-secondary: {{ company.secondary_color|default:"#00D4FF" }};
+    }
+  </style>
+</head>
+<body class="history-public-body">
+  <header class="certificate-hero">
+    <div class="history-wrap certificate-brand">
+      <div class="certificate-seal">✓</div>
+      <div>
+        <div class="history-kicker">CERTIFICADO DIGITAL DE GARANTIA</div>
+        <h1>Serviço registrado</h1>
+        <p>Emitido por {{ company.trade_name }} através do BK Capta.</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="history-wrap certificate-card">
+    <section class="certificate-title">
+      <span class="history-label">CERTIFICADO</span>
+      <h2>{{ record.title }}</h2>
+      <p>{{ asset.name }}{% if asset.brand %} · {{ asset.brand }}{% endif %}{% if asset.model %} · {{ asset.model }}{% endif %}</p>
+    </section>
+
+    <section class="certificate-grid">
+      <div>
+        <span>Data do serviço</span>
+        <strong>{{ record.service_date|date:"d/m/Y" }}</strong>
+      </div>
+      <div>
+        <span>Garantia</span>
+        <strong>{{ record.warranty_text|default:"Não informada" }}</strong>
+      </div>
+      <div>
+        <span>Garantia válida até</span>
+        <strong>{% if record.warranty_until %}{{ record.warranty_until|date:"d/m/Y" }}{% else %}Sem data definida{% endif %}</strong>
+      </div>
+      <div>
+        <span>Status</span>
+        <strong>{{ record.warranty_status }}</strong>
+      </div>
+    </section>
+
+    {% if record.description %}
+      <section class="certificate-section">
+        <span class="history-label">SERVIÇO REALIZADO</span>
+        <p>{{ record.description }}</p>
+      </section>
+    {% endif %}
+
+    {% if asset.serial_number %}
+      <section class="certificate-section">
+        <span class="history-label">IDENTIFICAÇÃO DO EQUIPAMENTO / ATIVO</span>
+        <p>{{ asset.serial_number }}</p>
+      </section>
+    {% endif %}
+
+    <section class="certificate-verification">
+      <div>
+        <span class="history-label">VERIFICAÇÃO DIGITAL</span>
+        <p>Este certificado possui um identificador único e está vinculado ao histórico técnico do equipamento/ativo.</p>
+        <code>{{ record.certificate_token }}</code>
+      </div>
+      <span class="certificate-status {% if record.warranty_is_active %}active{% endif %}">{{ record.warranty_status }}</span>
+    </section>
+
+    <section class="certificate-actions">
+      <a class="btn" href="{{ history_url }}">Ver histórico completo</a>
+      {% if whatsapp_url != "#" %}
+        <a class="btn whatsapp" href="{{ whatsapp_url }}" target="_blank" rel="noopener">Falar com a empresa</a>
+      {% endif %}
+    </section>
+
+    <footer class="certificate-footer">
+      <strong>{{ company.trade_name }}</strong>
+      {% if company.cnpj %}<span>CNPJ {{ company.cnpj }}</span>{% endif %}
+      {% if company.phone %}<span>{{ company.phone }}</span>{% endif %}
+    </footer>
+  </main>
+
+  <div class="history-footer">Certificado digital gerado pelo <strong>BK Capta</strong>.</div>
+</body>
+</html>

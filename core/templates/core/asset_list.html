@@ -1,0 +1,40 @@
+{% extends "core/base.html" %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">GARANTIAS</div>
+    <h1>Garantias e históricos</h1>
+    <p>Acompanhe equipamentos, ativos e serviços já registrados.</p>
+  </div>
+</div>
+
+<section class="panel">
+  {% if assets %}
+    <div class="asset-list">
+      {% for asset in assets %}
+        {% with latest=asset.service_records.first %}
+        <a class="asset-row" href="{% url 'asset_detail' asset.pk %}">
+          <div class="asset-main">
+            <strong>{{ asset.name }}</strong>
+            <span>{{ asset.customer.name }}{% if asset.brand %} · {{ asset.brand }}{% endif %}{% if asset.model %} · {{ asset.model }}{% endif %}</span>
+          </div>
+          <div class="asset-meta">
+            <span>{{ asset.service_records.count }} serviço{{ asset.service_records.count|pluralize }}</span>
+            {% if latest %}
+              <small>{{ latest.warranty_status }}{% if latest.warranty_until %} · até {{ latest.warranty_until|date:"d/m/Y" }}{% endif %}</small>
+            {% endif %}
+          </div>
+          <span class="asset-arrow">→</span>
+        </a>
+        {% endwith %}
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty">
+      <h3>Nenhuma garantia registrada ainda.</h3>
+      <p>Depois que uma proposta for aceita, abra a proposta e clique em “Gerar garantia digital”.</p>
+      <a class="btn primary" href="{% url 'proposal_list' %}">Ver propostas</a>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

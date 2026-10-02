@@ -1,22 +1,34 @@
 from copy import copy
+from io import BytesIO
 from datetime import timedelta
 from urllib.parse import quote
 import re
+
+import qrcode
+import qrcode.image.svg
 
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.db import DatabaseError, connection, transaction
 from django.db.models import Count, Sum, Q
-from django.http import Http404, HttpResponseRedirect, JsonResponse
+from django.http import Http404, HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_safe
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 
-from .forms import SignUpForm, CompanyProfileForm, CustomerForm, ProposalForm, ProposalItemFormSet
-from .models import CompanyProfile, Customer, Proposal, ProposalItem, ProposalEvent
+from .forms import (
+    CompanyProfileForm,
+    CustomerForm,
+    ProposalForm,
+    ProposalItemFormSet,
+    ServiceRecordForm,
+    SignUpForm,
+    WarrantyServiceForm,
+)
+from .models import Asset, CompanyProfile, Customer, Proposal, ProposalEvent, ProposalItem, ServiceRecord
 
 
 def _company(user):
@@ -188,6 +200,7 @@ def proposal_detail(request, pk):
         "proposal": proposal,
         "public_url": public_url,
         "can_follow_up": proposal.can_follow_up(),
+        "service_records": proposal.service_records.select_related("asset").all(),
     })
 
 
@@ -344,6 +357,137 @@ def public_decline(request, token):
     proposal.transition(Proposal.Status.DECLINED)
 
     return redirect("public_proposal", token=token)
+
+
+@login_required
+def asset_list(request):
+    company = get_object_or_404(CompanyProfile, user=request.user)
+    assets = (
+        Asset.objects.filter(company=company)
+        .select_related("customer")
+        .prefetch_related("service_records")
+    )
+    return render(request, "core/asset_list.html", {"assets": assets})
+
+
+@login_required
+def asset_detail(request, pk):
+    company = get_object_or_404(CompanyProfile, user=request.user)
+    asset = get_object_or_404(
+        Asset.objects.select_related("customer", "company").prefetch_related("service_records__proposal"),
+        pk=pk,
+        company=company,
+    )
+    public_url = request.build_absolute_uri(reverse("public_asset_history", args=[asset.public_token]))
+    qr_url = reverse("asset_qr", args=[asset.public_token])
+    return render(request, "core/asset_detail.html", {
+        "asset": asset,
+        "public_url": public_url,
+        "qr_url": qr_url,
+    })
+
+
+@login_required
+@transaction.atomic
+def proposal_warranty_create(request, pk):
+    company = get_object_or_404(CompanyProfile, user=request.user)
+    proposal = get_object_or_404(
+        Proposal.objects.select_related("customer", "company"),
+        pk=pk,
+        company=company,
+    )
+    if proposal.status != Proposal.Status.ACCEPTED:
+        messages.info(request, "A garantia digital é liberada após o aceite da proposta.")
+        return redirect("proposal_detail", pk=proposal.pk)
+
+    if request.method == "POST":
+        form = WarrantyServiceForm(request.POST, company=company, proposal=proposal)
+        if form.is_valid():
+            record = form.save()
+            messages.success(request, "Garantia digital e histórico criados.")
+            return redirect("asset_detail", pk=record.asset_id)
+    else:
+        form = WarrantyServiceForm(company=company, proposal=proposal)
+
+    return render(request, "core/warranty_form.html", {
+        "form": form,
+        "proposal": proposal,
+        "title": "Gerar garantia digital",
+    })
+
+
+@login_required
+@transaction.atomic
+def asset_service_create(request, pk):
+    company = get_object_or_404(CompanyProfile, user=request.user)
+    asset = get_object_or_404(Asset.objects.select_related("customer"), pk=pk, company=company)
+    if request.method == "POST":
+        form = ServiceRecordForm(request.POST)
+        if form.is_valid():
+            record = form.save(commit=False)
+            record.asset = asset
+            record.save()
+            messages.success(request, "Novo serviço adicionado ao histórico.")
+            return redirect("asset_detail", pk=asset.pk)
+    else:
+        form = ServiceRecordForm(initial={"service_date": timezone.localdate()})
+    return render(request, "core/service_record_form.html", {
+        "form": form,
+        "asset": asset,
+        "title": "Registrar novo serviço",
+    })
+
+
+def public_asset_history(request, token):
+    asset = get_object_or_404(
+        Asset.objects.select_related("company").prefetch_related("service_records"),
+        public_token=token,
+        is_active=True,
+    )
+    company_whatsapp = _digits(asset.company.whatsapp or asset.company.phone)
+    message = quote(f"Olá! Estou consultando o histórico de {asset.name} pelo BK Capta.")
+    whatsapp_url = f"https://wa.me/{company_whatsapp}?text={message}" if company_whatsapp else "#"
+    return render(request, "core/public_asset_history.html", {
+        "asset": asset,
+        "company": asset.company,
+        "whatsapp_url": whatsapp_url,
+    })
+
+
+def public_service_certificate(request, token):
+    record = get_object_or_404(
+        ServiceRecord.objects.select_related("asset__company"),
+        certificate_token=token,
+        asset__is_active=True,
+    )
+    history_url = reverse("public_asset_history", args=[record.asset.public_token])
+    company_whatsapp = _digits(record.asset.company.whatsapp or record.asset.company.phone)
+    message = quote(f"Olá! Estou consultando o certificado do serviço {record.title} pelo BK Capta.")
+    whatsapp_url = f"https://wa.me/{company_whatsapp}?text={message}" if company_whatsapp else "#"
+    return render(request, "core/public_service_certificate.html", {
+        "record": record,
+        "asset": record.asset,
+        "company": record.asset.company,
+        "history_url": history_url,
+        "whatsapp_url": whatsapp_url,
+    })
+
+
+@require_safe
+def asset_qr(request, token):
+    asset = get_object_or_404(Asset, public_token=token, is_active=True)
+    public_url = request.build_absolute_uri(reverse("public_asset_history", args=[asset.public_token]))
+    image = qrcode.make(
+        public_url,
+        image_factory=qrcode.image.svg.SvgPathImage,
+        box_size=10,
+        border=2,
+    )
+    buffer = BytesIO()
+    image.save(buffer)
+    response = HttpResponse(buffer.getvalue(), content_type="image/svg+xml")
+    response["Cache-Control"] = "public, max-age=86400"
+    return response
 
 
 @require_safe

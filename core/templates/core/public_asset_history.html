@@ -1,0 +1,100 @@
+{% load static %}
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Histórico de {{ asset.name }} · {{ company.trade_name }}</title>
+  <link rel="stylesheet" href="{% static 'core/app.css' %}">
+  <style>
+    :root{
+      --company-primary: {{ company.primary_color|default:"#071A3A" }};
+      --company-secondary: {{ company.secondary_color|default:"#00D4FF" }};
+    }
+  </style>
+</head>
+<body class="history-public-body">
+  <header class="history-hero">
+    <div class="history-wrap history-brand">
+      {% if company.logo %}
+        <img src="{{ company.logo.url }}" alt="{{ company.trade_name }}" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'">
+        <span class="history-monogram" style="display:none">{{ company.trade_name|slice:":2"|upper }}</span>
+      {% else %}
+        <span class="history-monogram">{{ company.trade_name|slice:":2"|upper }}</span>
+      {% endif %}
+      <div>
+        <div class="history-kicker">GARANTIA DIGITAL · HISTÓRICO TÉCNICO</div>
+        <h1>{{ company.trade_name }}</h1>
+        <p>Registro verificável de serviços realizados neste equipamento/ativo.</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="history-wrap history-card">
+    <section class="history-asset">
+      <div>
+        <span class="history-label">EQUIPAMENTO / ATIVO</span>
+        <h2>{{ asset.name }}</h2>
+        <p>
+          {% if asset.brand %}{{ asset.brand }}{% endif %}
+          {% if asset.brand and asset.model %} · {% endif %}
+          {% if asset.model %}{{ asset.model }}{% endif %}
+        </p>
+      </div>
+      {% if asset.serial_number %}
+        <div class="history-id">
+          <span>Identificação</span>
+          <strong>{{ asset.serial_number }}</strong>
+        </div>
+      {% endif %}
+    </section>
+
+    <section class="history-section">
+      <div class="history-section-head">
+        <span class="history-label">HISTÓRICO</span>
+        <h2>Serviços registrados</h2>
+      </div>
+      <div class="history-timeline">
+        {% for record in asset.service_records.all %}
+          <article class="history-entry">
+            <div class="history-entry-line"></div>
+            <div class="history-entry-dot"></div>
+            <div class="history-entry-card">
+              <div class="history-entry-head">
+                <div>
+                  <span class="history-date">{{ record.service_date|date:"d/m/Y" }}</span>
+                  <h3>{{ record.title }}</h3>
+                </div>
+                {% if record.warranty_until %}
+                  <span class="warranty-badge {% if record.warranty_is_active %}active{% else %}expired{% endif %}">{{ record.warranty_status }}</span>
+                {% endif %}
+              </div>
+              {% if record.description %}<p>{{ record.description }}</p>{% endif %}
+              <div class="history-warranty">
+                <div><span>Garantia</span><strong>{{ record.warranty_text|default:"Não informada" }}</strong></div>
+                <div><span>Validade</span><strong>{% if record.warranty_until %}{{ record.warranty_until|date:"d/m/Y" }}{% else %}Sem data definida{% endif %}</strong></div>
+              </div>
+              <a class="history-certificate-link" href="{% url 'public_service_certificate' record.certificate_token %}">Abrir certificado digital →</a>
+            </div>
+          </article>
+        {% empty %}
+          <div class="history-empty">Ainda não há serviços públicos registrados para este equipamento/ativo.</div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="history-trust">
+      <div>
+        <span class="history-label">REGISTRO DIGITAL</span>
+        <h2>Histórico mantido pela empresa responsável</h2>
+        <p>Esta página não exibe telefone, documento ou endereço do cliente. O QR Code identifica somente o equipamento/ativo e seus registros técnicos.</p>
+      </div>
+      {% if whatsapp_url != "#" %}
+        <a class="btn whatsapp" href="{{ whatsapp_url }}" target="_blank" rel="noopener">Falar com a empresa</a>
+      {% endif %}
+    </section>
+  </main>
+
+  <footer class="history-footer">Registro digital gerado pelo <strong>BK Capta</strong>.</footer>
+</body>
+</html>

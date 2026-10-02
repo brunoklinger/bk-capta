@@ -46,8 +46,37 @@
       {% csrf_token %}
       <button class="btn ghost wide" type="submit">Duplicar proposta</button>
     </form>
+    {% if proposal.status == "ACCEPTED" %}
+      <div class="warranty-cta">
+        <div class="eyebrow">PÓS-VENDA</div>
+        <strong>Garantia digital e histórico</strong>
+        <span>Registre o serviço, vincule ao equipamento/ativo e gere o QR Code para o cliente.</span>
+      </div>
+      <a class="btn primary wide" href="{% url 'proposal_warranty_create' proposal.pk %}">Gerar garantia digital</a>
+    {% endif %}
   </section>
 </div>
+
+{% if service_records %}
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <div class="eyebrow">GARANTIAS GERADAS</div>
+      <h2>Histórico vinculado a esta proposta</h2>
+    </div>
+  </div>
+  {% for record in service_records %}
+    <a class="warranty-record-link" href="{% url 'asset_detail' record.asset.pk %}">
+      <div>
+        <strong>{{ record.asset.name }}</strong>
+        <span>{{ record.title }} · {{ record.service_date|date:"d/m/Y" }}</span>
+      </div>
+      <span>Ver histórico →</span>
+    </a>
+  {% endfor %}
+</section>
+{% endif %}
+
 
 <section class="panel">
   <div class="panel-head"><h2>Itens</h2></div>

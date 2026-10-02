@@ -1,0 +1,73 @@
+{% extends "core/base.html" %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">GARANTIA DIGITAL</div>
+    <h1>{{ asset.name }}</h1>
+    <p>{{ asset.customer.name }}{% if asset.brand %} · {{ asset.brand }}{% endif %}{% if asset.model %} · {{ asset.model }}{% endif %}</p>
+  </div>
+  <a class="btn primary" href="{% url 'asset_service_create' asset.pk %}">+ Registrar serviço</a>
+</div>
+
+<div class="detail-grid">
+  <section class="panel">
+    <h2>Equipamento / ativo</h2>
+    <div class="kv"><span>Cliente</span><strong>{{ asset.customer.name }}</strong></div>
+    <div class="kv"><span>Nome</span><strong>{{ asset.name }}</strong></div>
+    <div class="kv"><span>Marca</span><strong>{{ asset.brand|default:"—" }}</strong></div>
+    <div class="kv"><span>Modelo</span><strong>{{ asset.model|default:"—" }}</strong></div>
+    <div class="kv"><span>Identificação</span><strong>{{ asset.serial_number|default:"—" }}</strong></div>
+    <div class="kv"><span>Local</span><strong>{{ asset.location|default:"—" }}</strong></div>
+  </section>
+
+  <section class="panel qr-panel">
+    <div class="eyebrow">QR CODE</div>
+    <h2>Histórico público do equipamento</h2>
+    <p class="muted small">Cole este QR Code no equipamento/ativo. Ele abre somente o histórico técnico autorizado, sem exibir telefone, documento ou endereço do cliente.</p>
+    <div class="qr-box">
+      <img src="{{ qr_url }}" alt="QR Code do histórico de {{ asset.name }}">
+    </div>
+    <a class="copy-box" href="{{ public_url }}" target="_blank" rel="noopener">{{ public_url }}</a>
+    <a class="btn wide" href="{{ public_url }}" target="_blank" rel="noopener">Visualizar como cliente</a>
+    <a class="btn ghost wide" href="{{ qr_url }}" download="qr-historico.svg">Baixar QR Code (SVG)</a>
+  </section>
+</div>
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <div class="eyebrow">HISTÓRICO</div>
+      <h2>Serviços e garantias</h2>
+    </div>
+  </div>
+  {% for record in asset.service_records.all %}
+    <article class="service-record">
+      <div class="service-record-head">
+        <div>
+          <span class="service-date">{{ record.service_date|date:"d/m/Y" }}</span>
+          <h3>{{ record.title }}</h3>
+        </div>
+        {% if record.warranty_until %}
+          <span class="warranty-badge {% if record.warranty_is_active %}active{% else %}expired{% endif %}">
+            {{ record.warranty_status }}
+          </span>
+        {% endif %}
+      </div>
+      {% if record.description %}<p>{{ record.description }}</p>{% endif %}
+      <div class="service-grid">
+        <div><span>Garantia</span><strong>{{ record.warranty_text|default:"—" }}</strong></div>
+        <div><span>Válida até</span><strong>{% if record.warranty_until %}{{ record.warranty_until|date:"d/m/Y" }}{% else %}—{% endif %}</strong></div>
+        {% if record.proposal %}
+          <div><span>Proposta</span><strong>#{{ record.proposal.number }}</strong></div>
+        {% endif %}
+      </div>
+      <div class="service-record-actions">
+        <a class="btn ghost" href="{% url 'public_service_certificate' record.certificate_token %}" target="_blank" rel="noopener">Ver certificado digital</a>
+      </div>
+      {% if record.notes %}<div class="service-notes">{{ record.notes }}</div>{% endif %}
+    </article>
+  {% empty %}
+    <p class="muted">Nenhum serviço registrado neste equipamento/ativo.</p>
+  {% endfor %}
+</section>
+{% endblock %}

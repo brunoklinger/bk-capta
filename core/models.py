@@ -366,3 +366,93 @@ class ProposalEvent(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+class Asset(models.Model):
+    """Ativo/equipamento atendido pela empresa, independente do segmento."""
+
+    company = models.ForeignKey(CompanyProfile, on_delete=models.CASCADE, related_name="assets")
+    customer = models.ForeignKey(Customer, on_delete=models.PROTECT, related_name="assets")
+    public_token = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
+    name = models.CharField("Equipamento / ativo", max_length=180)
+    brand = models.CharField("Marca", max_length=120, blank=True)
+    model = models.CharField("Modelo", max_length=120, blank=True)
+    serial_number = models.CharField("Número de série / identificação", max_length=120, blank=True)
+    location = models.CharField("Local de instalação / uso", max_length=255, blank=True)
+    notes = models.TextField("Observações", blank=True)
+    is_active = models.BooleanField("Ativo", default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["customer__name", "name", "id"]
+
+    def clean(self):
+        super().clean()
+        if self.customer_id and self.company_id:
+            if not Customer.objects.filter(pk=self.customer_id, company_id=self.company_id).exists():
+                raise ValidationError({"customer": "O cliente deve pertencer à empresa do equipamento/ativo."})
+
+    def save(self, *args, **kwargs):
+        self.clean()
+        super().save(*args, **kwargs)
+
+    @property
+    def identification(self):
+        parts = [self.name, self.brand, self.model]
+        return " · ".join(part for part in parts if part)
+
+    def __str__(self):
+        return f"{self.name} — {self.customer.name}"
+
+
+class ServiceRecord(models.Model):
+    """Registro de serviço e garantia vinculado a um ativo/equipamento."""
+
+    asset = models.ForeignKey(Asset, on_delete=models.CASCADE, related_name="service_records")
+    certificate_token = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
+    proposal = models.ForeignKey(
+        Proposal,
+        on_delete=models.SET_NULL,
+        related_name="service_records",
+        blank=True,
+        null=True,
+        verbose_name="Proposta de origem",
+    )
+    service_date = models.DateField("Data do serviço", default=timezone.localdate)
+    title = models.CharField("Serviço realizado", max_length=180)
+    description = models.TextField("Descrição do serviço", blank=True)
+    warranty_text = models.CharField("Garantia", max_length=180, blank=True)
+    warranty_until = models.DateField("Garantia válida até", blank=True, null=True)
+    notes = models.TextField("Observações técnicas", blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-service_date", "-created_at"]
+
+    def clean(self):
+        super().clean()
+        if self.proposal_id:
+            if self.proposal.company_id != self.asset.company_id:
+                raise ValidationError({"proposal": "A proposta deve pertencer à mesma empresa do equipamento/ativo."})
+            if self.proposal.customer_id != self.asset.customer_id:
+                raise ValidationError({"proposal": "A proposta deve pertencer ao mesmo cliente do equipamento/ativo."})
+            if self.proposal.status != Proposal.Status.ACCEPTED:
+                raise ValidationError({"proposal": "A garantia digital exige uma proposta aceita."})
+
+    def save(self, *args, **kwargs):
+        self.clean()
+        super().save(*args, **kwargs)
+
+    @property
+    def warranty_is_active(self):
+        return bool(self.warranty_until and self.warranty_until >= timezone.localdate())
+
+    @property
+    def warranty_status(self):
+        if not self.warranty_until:
+            return "Sem data definida"
+        return "Em garantia" if self.warranty_is_active else "Garantia encerrada"
+
+    def __str__(self):
+        return f"{self.title} — {self.asset.name} ({self.service_date:%d/%m/%Y})"
