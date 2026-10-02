@@ -89,7 +89,7 @@
     </section>
 
     <section class="proposal-section" aria-labelledby="terms-title">
-      <div class="section-heading"><div><p class="proposal-eyebrow">02 / Condições</p><h2 id="terms-title">Cada detalhe, bem combinado.</h2></div><p>As condições da sua proposta, em um só lugar.</p></div>
+      <div class="section-heading"><div><p class="proposal-eyebrow">02 / Condições</p><h2 id="terms-title">{{ labels.conditions_heading }}</h2></div><p>As condições da sua proposta, em um só lugar.</p></div>
       <div class="proposal-terms">
         <div class="proposal-term"><span class="term-icon">{% include 'core/includes/public_icon.html' with icon='shield' %}</span><span class="term-label">{{ labels.warranty }}</span><strong>{{ proposal.warranty|default:"Consulte as condições" }}</strong></div>
         <div class="proposal-term"><span class="term-icon">{% include 'core/includes/public_icon.html' with icon='clock' %}</span><span class="term-label">{{ labels.deadline }}</span><strong>{{ proposal.deadline|default:"A combinar" }}</strong></div>

@@ -15,6 +15,8 @@
     <div class="kv"><span>Cliente</span><strong>{{ proposal.customer.name }}</strong></div>
     <div class="kv"><span>Telefone</span><strong>{{ proposal.customer.phone }}</strong></div>
     <div class="kv"><span>Visualizações</span><strong>{{ proposal.view_count }}</strong></div>
+    <div class="kv"><span>Última visualização</span><strong>{% if proposal.last_viewed_at %}há {{ proposal.last_viewed_at|timesince }}{% else %}—{% endif %}</strong></div>
+    <div class="kv"><span>Follow-up</span><strong>{% if proposal.follow_up_at %}iniciado há {{ proposal.follow_up_at|timesince }}{% elif can_follow_up %}recomendado agora{% else %}—{% endif %}</strong></div>
     <div class="kv"><span>Garantia</span><strong>{{ proposal.warranty|default:"—" }}</strong></div>
     <div class="kv"><span>Prazo</span><strong>{{ proposal.deadline|default:"—" }}</strong></div>
     <div class="kv"><span>Pagamento</span><strong>{{ proposal.payment_terms|default:"—" }}</strong></div>
@@ -27,6 +29,18 @@
       {% csrf_token %}
       <button class="btn whatsapp wide" type="submit">Enviar no WhatsApp</button>
     </form>
+    {% if can_follow_up %}
+      <div class="followup-detail-callout">
+        <strong>Cliente já visualizou e ainda não decidiu.</strong>
+        <span>O BK Capta recomenda uma retomada curta pelo WhatsApp.</span>
+      </div>
+      <form method="post" action="{% url 'proposal_follow_up_whatsapp' proposal.pk %}" target="_blank">
+        {% csrf_token %}
+        <button class="btn primary wide" type="submit">Retomar conversa</button>
+      </form>
+    {% elif proposal.follow_up_at %}
+      <p class="muted small">Follow-up iniciado em {{ proposal.follow_up_at|date:"d/m/Y H:i" }}.</p>
+    {% endif %}
     <a class="btn ghost wide" href="{% url 'proposal_edit' proposal.pk %}">Editar</a>
     <form method="post" action="{% url 'proposal_duplicate' proposal.pk %}">
       {% csrf_token %}

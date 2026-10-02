@@ -16,6 +16,7 @@ urlpatterns = [
     path("propostas/<int:pk>/editar/", views.proposal_edit, name="proposal_edit"),
     path("propostas/<int:pk>/duplicar/", views.proposal_duplicate, name="proposal_duplicate"),
     path("propostas/<int:pk>/whatsapp/", views.proposal_send_whatsapp, name="proposal_send_whatsapp"),
+    path("propostas/<int:pk>/follow-up/", views.proposal_follow_up_whatsapp, name="proposal_follow_up_whatsapp"),
 
     path("p/<uuid:token>/", views.public_proposal, name="public_proposal"),
     path("p/<uuid:token>/aceitar/", views.public_accept, name="public_accept"),

@@ -130,6 +130,24 @@ ul.errorlist{color:#a32346;margin:0;padding-left:18px;font-size:13px}
 .company-preview h2{margin:0 0 6px}
 .company-preview p{margin:0;font-size:13px;color:var(--muted)}
 
+
+.followup-panel{border-color:#cfe8ff;background:linear-gradient(180deg,#fff,#f8fcff)}
+.followup-panel .panel-head{align-items:flex-start}
+.followup-count{display:inline-flex;align-items:center;min-height:34px;padding:7px 11px;border-radius:999px;background:#e8f5ff;color:#0d5c92;font-size:12px;font-weight:700;white-space:nowrap}
+.followup-list{display:grid}
+.followup-row{display:flex;align-items:center;justify-content:space-between;gap:22px;padding:18px 0;border-bottom:1px solid var(--border)}
+.followup-row:last-child{border-bottom:0;padding-bottom:0}
+.followup-copy{min-width:0}
+.followup-copy strong{display:block;color:var(--navy);font-size:15px;margin-bottom:4px}
+.followup-copy span,.followup-copy small{display:block;color:var(--muted);font-size:12px;line-height:1.6;overflow-wrap:anywhere}
+.followup-copy small{margin-top:4px;color:#4e6d89}
+.followup-actions{display:flex;align-items:center;gap:10px;flex-shrink:0}
+.followup-actions form{margin:0}
+.followup-detail-callout{margin:16px 0 12px;padding:14px 15px;border:1px solid #cfe8ff;border-radius:10px;background:#f3faff}
+.followup-detail-callout strong,.followup-detail-callout span{display:block}
+.followup-detail-callout strong{font-size:13px;color:#0d4973;margin-bottom:4px}
+.followup-detail-callout span{font-size:12px;color:var(--muted);line-height:1.55}
+
 /* Customer-facing proposal */
 .public-body{background:var(--bg)}
 .public-hero{background:var(--company-primary,var(--navy));color:white;padding:42px 24px 100px;border-top:4px solid var(--company-secondary,var(--cyan))}
@@ -190,7 +208,7 @@ ul.errorlist{color:#a32346;margin:0;padding-left:18px;font-size:13px}
 .public-section{padding:26px}
 }
 
-@media(max-width:540px){.topbar{flex-direction:column;align-items:flex-start;gap:12px;padding:16px}
+@media(max-width:540px){.followup-row{align-items:flex-start;flex-direction:column}.followup-actions{width:100%;flex-direction:column;align-items:stretch}.followup-actions .btn,.followup-actions form,.followup-actions form .btn{width:100%}.followup-panel .panel-head{gap:12px;flex-direction:column}.followup-count{align-self:flex-start}.topbar{flex-direction:column;align-items:flex-start;gap:12px;padding:16px}
 .topbar nav{width:100%;gap:2px;flex-wrap:wrap}
 .topbar nav a,.nav-button{padding:9px 10px;font-size:13px}
 .page-head{align-items:flex-start;flex-direction:column;gap:18px}

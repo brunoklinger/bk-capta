@@ -16,6 +16,38 @@
   <div class="stat success"><span>Aceitas</span><strong>{{ accepted_count }}</strong><small>Aprovadas pelo cliente</small></div>
 </div>
 
+
+{% if follow_up_candidates %}
+<section class="panel followup-panel">
+  <div class="panel-head">
+    <div>
+      <div class="eyebrow">OPORTUNIDADES</div>
+      <h2>Oportunidades de follow-up</h2>
+      <p class="muted small">Clientes que visualizaram a proposta há pelo menos 24 horas e ainda não decidiram.</p>
+    </div>
+    <span class="followup-count">{{ follow_up_count }} para retomar</span>
+  </div>
+  <div class="followup-list">
+    {% for proposal in follow_up_candidates %}
+      <div class="followup-row">
+        <div class="followup-copy">
+          <strong>{{ proposal.customer.name }}</strong>
+          <span>Proposta #{{ proposal.number }} · {{ proposal.service_title }}</span>
+          <small>Última visualização há {{ proposal.last_viewed_at|timesince }}.</small>
+        </div>
+        <div class="followup-actions">
+          <a class="btn ghost" href="{% url 'proposal_detail' proposal.pk %}">Ver proposta</a>
+          <form method="post" action="{% url 'proposal_follow_up_whatsapp' proposal.pk %}" target="_blank">
+            {% csrf_token %}
+            <button class="btn whatsapp" type="submit">Retomar pelo WhatsApp</button>
+          </form>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
 <section class="panel">
   <div class="panel-head">
     <h2>Propostas recentes</h2>

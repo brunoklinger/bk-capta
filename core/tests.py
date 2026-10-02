@@ -333,8 +333,8 @@ class NumberMigrationTests(TransactionTestCase):
         from django.db.migrations.executor import MigrationExecutor
         before = [("core", "0001_initial")]
         counter_migration = [("core", "0002_companyprofile_last_proposal_number")]
-        latest = [("core", "0003_generic_proposal_engine")]
         executor = MigrationExecutor(connection)
+        latest = executor.loader.graph.leaf_nodes()
         executor.migrate(before)
         try:
             apps = executor.loader.project_state(before).apps
