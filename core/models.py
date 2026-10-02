@@ -102,6 +102,8 @@ class CompanyProfile(models.Model):
         labels = DEFAULT_PROPOSAL_LABELS.copy()
         if self.proposal_template_id:
             configured = self.proposal_template.labels or {}
+            if not isinstance(configured, dict):
+                return labels
             labels.update({
                 key: str(value)
                 for key, value in configured.items()

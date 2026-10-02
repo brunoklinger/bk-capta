@@ -6,7 +6,8 @@ import django.db.models.deletion
 
 def seed_proposal_templates(apps, schema_editor):
     ProposalTemplate = apps.get_model("core", "ProposalTemplate")
-    ProposalTemplate.objects.update_or_create(
+    templates = ProposalTemplate.objects.using(schema_editor.connection.alias)
+    templates.update_or_create(
         slug="geral",
         defaults={
             "name": "Geral",
@@ -17,7 +18,7 @@ def seed_proposal_templates(apps, schema_editor):
             "is_active": True,
         },
     )
-    ProposalTemplate.objects.update_or_create(
+    templates.update_or_create(
         slug="climatizacao",
         defaults={
             "name": "Climatização",

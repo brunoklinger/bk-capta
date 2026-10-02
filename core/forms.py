@@ -65,6 +65,7 @@ class ProposalForm(forms.ModelForm):
         }
 
     def __init__(self, *args, company=None, **kwargs):
+        explicit_initial = kwargs.get("initial") or {}
         super().__init__(*args, **kwargs)
         if not company:
             return
@@ -103,6 +104,8 @@ class ProposalForm(forms.ModelForm):
             for field_name, value in company.proposal_defaults.items():
                 if field_name in allowed_defaults and field_name in self.fields and value not in (None, ""):
                     self.fields[field_name].initial = value
+                    if field_name not in explicit_initial:
+                        self.initial[field_name] = value
 
 
 ProposalItemFormSet = inlineformset_factory(
