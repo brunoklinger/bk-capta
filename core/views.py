@@ -454,6 +454,25 @@ def public_asset_history(request, token):
     })
 
 
+def public_service_certificate(request, token):
+    record = get_object_or_404(
+        ServiceRecord.objects.select_related("asset__company"),
+        certificate_token=token,
+        asset__is_active=True,
+    )
+    history_url = reverse("public_asset_history", args=[record.asset.public_token])
+    company_whatsapp = _digits(record.asset.company.whatsapp or record.asset.company.phone)
+    message = quote(f"Olá! Estou consultando o certificado do serviço {record.title} pelo BK Capta.")
+    whatsapp_url = f"https://wa.me/{company_whatsapp}?text={message}" if company_whatsapp else "#"
+    return render(request, "core/public_service_certificate.html", {
+        "record": record,
+        "asset": record.asset,
+        "company": record.asset.company,
+        "history_url": history_url,
+        "whatsapp_url": whatsapp_url,
+    })
+
+
 @require_safe
 def asset_qr(request, token):
     asset = get_object_or_404(Asset, public_token=token, is_active=True)
