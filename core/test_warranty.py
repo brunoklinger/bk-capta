@@ -125,6 +125,34 @@ class DigitalWarrantyTests(TestCase):
         self.assertNotContains(response, self.customer.address)
         self.assertNotContains(response, self.customer.name)
 
+
+    def test_public_certificate_is_verifiable_and_private(self):
+        asset = Asset.objects.create(
+            company=self.company,
+            customer=self.customer,
+            name="Equipamento certificado",
+            serial_number="CERT-001",
+        )
+        record = ServiceRecord.objects.create(
+            asset=asset,
+            proposal=self.proposal,
+            title="Serviço certificado",
+            description="Serviço documentado",
+            warranty_text="90 dias",
+            warranty_until=timezone.localdate() + timedelta(days=90),
+        )
+        response = self.client.get(
+            reverse("public_service_certificate", args=[record.certificate_token])
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "CERTIFICADO DIGITAL DE GARANTIA")
+        self.assertContains(response, "Serviço certificado")
+        self.assertContains(response, str(record.certificate_token))
+        self.assertContains(response, "CERT-001")
+        self.assertNotContains(response, self.customer.name)
+        self.assertNotContains(response, self.customer.phone)
+        self.assertNotContains(response, self.customer.document)
+
     def test_qr_endpoint_returns_svg_for_public_history(self):
         asset = Asset.objects.create(
             company=self.company,
