@@ -159,7 +159,6 @@ class Proposal(models.Model):
         VIEWED = "VIEWED", "Visualizada"
         ACCEPTED = "ACCEPTED", "Aceita"
         DECLINED = "DECLINED", "Recusada"
-        FOLLOW_UP = "FOLLOW_UP", "Follow-up iniciado"
         EXPIRED = "EXPIRED", "Expirada"
 
     company = models.ForeignKey(CompanyProfile, on_delete=models.CASCADE, related_name="proposals")
@@ -355,6 +354,7 @@ class ProposalEvent(models.Model):
         VIEWED = "VIEWED", "Visualizada"
         ACCEPTED = "ACCEPTED", "Aceita"
         DECLINED = "DECLINED", "Recusada"
+        FOLLOW_UP = "FOLLOW_UP", "Follow-up iniciado"
 
     proposal = models.ForeignKey(Proposal, on_delete=models.CASCADE, related_name="events")
     event = models.CharField(max_length=12, choices=Event.choices)
