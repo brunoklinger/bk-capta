@@ -74,6 +74,7 @@
                 <div><span>Garantia</span><strong>{{ record.warranty_text|default:"Não informada" }}</strong></div>
                 <div><span>Validade</span><strong>{% if record.warranty_until %}{{ record.warranty_until|date:"d/m/Y" }}{% else %}Sem data definida{% endif %}</strong></div>
               </div>
+              <a class="history-certificate-link" href="{% url 'public_service_certificate' record.certificate_token %}">Abrir certificado digital →</a>
             </div>
           </article>
         {% empty %}
