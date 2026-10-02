@@ -1,6 +1,15 @@
 from django.contrib import admin
 
-from .models import CompanyProfile, Customer, Proposal, ProposalEvent, ProposalItem, ProposalTemplate
+from .models import (
+    Asset,
+    CompanyProfile,
+    Customer,
+    Proposal,
+    ProposalEvent,
+    ProposalItem,
+    ProposalTemplate,
+    ServiceRecord,
+)
 
 
 class ProposalItemInline(admin.TabularInline):
@@ -26,3 +35,23 @@ class ProposalAdmin(admin.ModelAdmin):
 admin.site.register(CompanyProfile)
 admin.site.register(Customer)
 admin.site.register(ProposalEvent)
+
+
+class ServiceRecordInline(admin.TabularInline):
+    model = ServiceRecord
+    extra = 0
+
+
+@admin.register(Asset)
+class AssetAdmin(admin.ModelAdmin):
+    list_display = ("name", "customer", "company", "brand", "model", "is_active", "created_at")
+    list_filter = ("is_active", "company")
+    search_fields = ("name", "brand", "model", "serial_number", "customer__name")
+    inlines = [ServiceRecordInline]
+
+
+@admin.register(ServiceRecord)
+class ServiceRecordAdmin(admin.ModelAdmin):
+    list_display = ("title", "asset", "service_date", "warranty_until", "proposal", "created_at")
+    list_filter = ("service_date", "warranty_until")
+    search_fields = ("title", "description", "asset__name", "asset__customer__name")
