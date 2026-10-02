@@ -410,6 +410,7 @@ class ServiceRecord(models.Model):
     """Registro de serviço e garantia vinculado a um ativo/equipamento."""
 
     asset = models.ForeignKey(Asset, on_delete=models.CASCADE, related_name="service_records")
+    certificate_token = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
     proposal = models.ForeignKey(
         Proposal,
         on_delete=models.SET_NULL,
