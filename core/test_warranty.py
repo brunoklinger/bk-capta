@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import date, timedelta
 import uuid
 from xml.etree import ElementTree
 
@@ -159,16 +159,16 @@ class DigitalWarrantyTests(TestCase):
         )
 
     def test_warranty_date_parser_handles_days_months_years_and_unknown_text(self):
-        base = timezone.datetime(2028, 1, 31).date()
+        base = date(2028, 1, 31)
         self.assertEqual(warranty_end_date(base, "90 dias"), base + timedelta(days=90))
         self.assertEqual(
             warranty_end_date(base, "3 meses"),
-            timezone.datetime(2028, 4, 30).date(),
+            date(2028, 4, 30),
         )
-        leap = timezone.datetime(2028, 2, 29).date()
+        leap = date(2028, 2, 29)
         self.assertEqual(
             warranty_end_date(leap, "1 ano"),
-            timezone.datetime(2029, 2, 28).date(),
+            date(2029, 2, 28),
         )
         self.assertIsNone(warranty_end_date(base, "consulte as condições"))
 
