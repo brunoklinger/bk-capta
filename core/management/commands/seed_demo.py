@@ -10,7 +10,7 @@ from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import CompanyProfile, Customer, Proposal, ProposalItem
+from core.models import CompanyProfile, Customer, Proposal, ProposalItem, ProposalTemplate
 
 
 class Command(BaseCommand):
@@ -33,11 +33,25 @@ class Command(BaseCommand):
                 user.set_password(password)
                 user.save(update_fields=["password"])
 
-            company, _ = CompanyProfile.objects.get_or_create(user=user, defaults={
+            climate_template = ProposalTemplate.objects.filter(slug="climatizacao", is_active=True).first()
+            company, company_created = CompanyProfile.objects.get_or_create(user=user, defaults={
                 "trade_name": "Clima Demo (ficticia)",
                 "email": "contato@climademo.invalid",
                 "address": "Endereco ficticio para demonstracao",
+                "business_segment": "Climatização",
+                "proposal_template": climate_template,
             })
+            if not company_created:
+                profile_updates = []
+                if not company.business_segment:
+                    company.business_segment = "Climatização"
+                    profile_updates.append("business_segment")
+                if not company.proposal_template_id and climate_template:
+                    company.proposal_template = climate_template
+                    profile_updates.append("proposal_template")
+                if profile_updates:
+                    company.save(update_fields=profile_updates)
+
             customer, _ = Customer.objects.get_or_create(company=company, name="Cliente Demo (ficticio)", defaults={
                 "phone": "00000000000", "email": "cliente@exemplo.invalid",
                 "notes": "Dados ficticios. Nao enviar mensagens para este numero.",
