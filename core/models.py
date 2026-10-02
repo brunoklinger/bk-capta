@@ -33,6 +33,9 @@ DEFAULT_PROPOSAL_LABELS = {
     "summary_heading": "Resumo do investimento",
     "accept_cta": "Aceitar proposta",
     "question_cta": "Tenho uma dúvida",
+    "asset_label": "Equipamento / ativo",
+    "asset_plural_label": "Equipamentos / ativos",
+    "asset_location_label": "Local de instalação / uso",
 }
 
 

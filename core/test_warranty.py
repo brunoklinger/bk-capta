@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import date, timedelta
 import uuid
 from xml.etree import ElementTree
 
@@ -10,7 +10,16 @@ from django.test import TestCase, TransactionTestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import Asset, CompanyProfile, Customer, Proposal, ServiceRecord
+from .forms import warranty_end_date
+from .models import (
+    Asset,
+    CompanyProfile,
+    Customer,
+    Proposal,
+    ProposalItem,
+    ProposalTemplate,
+    ServiceRecord,
+)
 
 
 class DigitalWarrantyTests(TestCase):
@@ -100,6 +109,95 @@ class DigitalWarrantyTests(TestCase):
         self.assertRedirects(response, reverse("proposal_detail", args=[proposal.pk]))
         self.assertFalse(Asset.objects.exists())
         self.assertFalse(ServiceRecord.objects.exists())
+
+
+    def test_warranty_form_prefills_date_asset_and_validity(self):
+        ProposalItem.objects.create(
+            proposal=self.proposal,
+            title="AR CONDICIONADO",
+            description="9000 BTU",
+            quantity=1,
+            unit_price=100,
+        )
+        self.proposal.warranty = "3 MESES"
+        self.proposal.save(update_fields=["warranty"])
+        self.client.force_login(self.user)
+
+        response = self.client.get(
+            reverse("proposal_warranty_create", args=[self.proposal.pk])
+        )
+        self.assertEqual(response.status_code, 200)
+        form = response.context["form"]
+        today = timezone.localdate()
+        self.assertEqual(form.fields["service_date"].initial, today)
+        self.assertEqual(form.fields["asset_name"].initial, "AR CONDICIONADO 9000 BTU")
+        self.assertEqual(form.fields["warranty_text"].initial, "3 MESES")
+        self.assertEqual(
+            form.fields["warranty_until"].initial,
+            warranty_end_date(today, "3 MESES"),
+        )
+        self.assertContains(response, today.isoformat())
+        self.assertContains(response, warranty_end_date(today, "3 MESES").isoformat())
+
+    def test_missing_warranty_until_is_calculated_on_submit(self):
+        service_date = timezone.localdate()
+        payload = self.warranty_payload(
+            service_date=service_date.isoformat(),
+            warranty_text="3 MESES",
+            warranty_until="",
+        )
+        self.client.force_login(self.user)
+        response = self.client.post(
+            reverse("proposal_warranty_create", args=[self.proposal.pk]),
+            payload,
+        )
+        self.assertEqual(response.status_code, 302)
+        record = ServiceRecord.objects.get()
+        self.assertEqual(
+            record.warranty_until,
+            warranty_end_date(service_date, "3 MESES"),
+        )
+
+    def test_warranty_date_parser_handles_days_months_years_and_unknown_text(self):
+        base = date(2028, 1, 31)
+        self.assertEqual(warranty_end_date(base, "90 dias"), base + timedelta(days=90))
+        self.assertEqual(
+            warranty_end_date(base, "3 meses"),
+            date(2028, 4, 30),
+        )
+        leap = date(2028, 2, 29)
+        self.assertEqual(
+            warranty_end_date(leap, "1 ano"),
+            date(2029, 2, 28),
+        )
+        self.assertIsNone(warranty_end_date(base, "consulte as condições"))
+
+    def test_template_controls_asset_terminology_without_segment_rule(self):
+        template = ProposalTemplate.objects.create(
+            name="Climatização",
+            slug="climatizacao-test",
+            segment="Climatização",
+            labels={
+                "asset_label": "Equipamento",
+                "asset_plural_label": "Equipamentos",
+                "asset_location_label": "Local de instalação",
+            },
+        )
+        self.company.proposal_template = template
+        self.company.save()
+        self.client.force_login(self.user)
+
+        response = self.client.get(
+            reverse("proposal_warranty_create", args=[self.proposal.pk])
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "EQUIPAMENTO")
+        self.assertNotContains(response, "EQUIPAMENTO / ATIVO")
+        self.assertEqual(response.context["form"].fields["asset_name"].label, "Equipamento")
+        self.assertEqual(
+            response.context["form"].fields["location"].label,
+            "Local de instalação",
+        )
 
     def test_public_history_exposes_technical_history_but_not_customer_private_data(self):
         asset = Asset.objects.create(

@@ -1,4 +1,5 @@
 {% extends "core/base.html" %}
+{% load static %}
 {% block content %}
 <div class="page-head">
   <div>
@@ -13,9 +14,9 @@
   {% if form.non_field_errors %}{{ form.non_field_errors }}{% endif %}
 
   <div class="form-section-head">
-    <div class="eyebrow">1. EQUIPAMENTO / ATIVO</div>
+    <div class="eyebrow">1. {{ labels.asset_label|upper }}</div>
     <h2>O que recebeu o serviço?</h2>
-    <p>Use um ativo já cadastrado ou registre um novo. O mesmo histórico poderá receber novos serviços no futuro.</p>
+    <p>Use {{ labels.asset_label|lower }} já cadastrado ou registre um novo. O mesmo histórico poderá receber novos serviços no futuro.</p>
   </div>
   <div class="form-grid">
     <div class="field full">{{ form.existing_asset.label_tag }}{{ form.existing_asset }}{{ form.existing_asset.errors }}</div>
@@ -44,4 +45,5 @@
     <a class="btn ghost" href="{% url 'proposal_detail' proposal.pk %}">Cancelar</a>
   </div>
 </form>
-{% endblock %}
+<script src="{% static 'core/warranty-form.js' %}" defer></script>
+{% endblock %>

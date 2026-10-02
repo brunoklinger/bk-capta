@@ -60,7 +60,7 @@
 
     {% if asset.serial_number %}
       <section class="certificate-section">
-        <span class="history-label">IDENTIFICAÇÃO DO EQUIPAMENTO / ATIVO</span>
+        <span class="history-label">IDENTIFICAÇÃO — {{ labels.asset_label|upper }}</span>
         <p>{{ asset.serial_number }}</p>
       </section>
     {% endif %}
@@ -68,13 +68,14 @@
     <section class="certificate-verification">
       <div>
         <span class="history-label">VERIFICAÇÃO DIGITAL</span>
-        <p>Este certificado possui um identificador único e está vinculado ao histórico técnico do equipamento/ativo.</p>
-        <code>{{ record.certificate_token }}</code>
+        <p>Este certificado possui um identificador único e está vinculado ao histórico técnico de {{ labels.asset_label|lower }}.</p>
+        <span class="certificate-code-label">Código de verificação</span><code>{{ record.certificate_token }}</code>
       </div>
       <span class="certificate-status {% if record.warranty_is_active %}active{% endif %}">{{ record.warranty_status }}</span>
     </section>
 
     <section class="certificate-actions">
+      <button class="btn ghost certificate-print" type="button" onclick="window.print()">Imprimir certificado</button>
       <a class="btn" href="{{ history_url }}">Ver histórico completo</a>
       {% if whatsapp_url != "#" %}
         <a class="btn whatsapp" href="{{ whatsapp_url }}" target="_blank" rel="noopener">Falar com a empresa</a>

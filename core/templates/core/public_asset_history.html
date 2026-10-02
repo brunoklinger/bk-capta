@@ -25,7 +25,7 @@
       <div>
         <div class="history-kicker">GARANTIA DIGITAL · HISTÓRICO TÉCNICO</div>
         <h1>{{ company.trade_name }}</h1>
-        <p>Registro verificável de serviços realizados neste equipamento/ativo.</p>
+        <p>Registro verificável de serviços realizados neste {{ labels.asset_label|lower }}.</p>
       </div>
     </div>
   </header>
@@ -33,7 +33,7 @@
   <main class="history-wrap history-card">
     <section class="history-asset">
       <div>
-        <span class="history-label">EQUIPAMENTO / ATIVO</span>
+        <span class="history-label">{{ labels.asset_label|upper }}</span>
         <h2>{{ asset.name }}</h2>
         <p>
           {% if asset.brand %}{{ asset.brand }}{% endif %}
@@ -78,7 +78,7 @@
             </div>
           </article>
         {% empty %}
-          <div class="history-empty">Ainda não há serviços públicos registrados para este equipamento/ativo.</div>
+          <div class="history-empty">Ainda não há serviços públicos registrados para este {{ labels.asset_label|lower }}.</div>
         {% endfor %}
       </div>
     </section>
@@ -87,7 +87,7 @@
       <div>
         <span class="history-label">REGISTRO DIGITAL</span>
         <h2>Histórico mantido pela empresa responsável</h2>
-        <p>Esta página não exibe telefone, documento ou endereço do cliente. O QR Code identifica somente o equipamento/ativo e seus registros técnicos.</p>
+        <p>Esta página não exibe telefone, documento ou endereço do cliente. O QR Code identifica somente {{ labels.asset_label|lower }} e seus registros técnicos.</p>
       </div>
       {% if whatsapp_url != "#" %}
         <a class="btn whatsapp" href="{{ whatsapp_url }}" target="_blank" rel="noopener">Falar com a empresa</a>
