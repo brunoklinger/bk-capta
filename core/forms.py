@@ -50,6 +50,19 @@ def maintenance_due_date(service_date, interval_months):
     return _add_calendar_months(service_date, months)
 
 
+def complete_due_maintenance(asset, service_date):
+    now = timezone.now()
+    return MaintenanceSchedule.objects.filter(
+        asset=asset,
+        status=MaintenanceSchedule.Status.PENDING,
+        due_date__lte=service_date,
+    ).update(
+        status=MaintenanceSchedule.Status.COMPLETED,
+        completed_at=now,
+        updated_at=now,
+    )
+
+
 def warranty_end_date(service_date, warranty_text):
     """Converte garantias simples (dias/meses/anos) em uma data final."""
     if not service_date or not warranty_text:
@@ -343,6 +356,7 @@ class WarrantyServiceForm(forms.Form):
             warranty_until=self.cleaned_data.get("warranty_until"),
             notes=self.cleaned_data.get("notes", ""),
         )
+        complete_due_maintenance(asset, record.service_date)
         due_date = self.cleaned_data.get("maintenance_due_date")
         if due_date:
             interval = self.cleaned_data.get("maintenance_interval_months")
@@ -408,6 +422,7 @@ class ServiceRecordForm(forms.ModelForm):
         return cleaned
 
     def save_schedule(self, record):
+        complete_due_maintenance(record.asset, record.service_date)
         due_date = self.cleaned_data.get("maintenance_due_date")
         if not due_date:
             return None
