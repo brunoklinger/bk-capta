@@ -17,8 +17,16 @@ urlpatterns = [
     path("propostas/<int:pk>/duplicar/", views.proposal_duplicate, name="proposal_duplicate"),
     path("propostas/<int:pk>/whatsapp/", views.proposal_send_whatsapp, name="proposal_send_whatsapp"),
     path("propostas/<int:pk>/follow-up/", views.proposal_follow_up_whatsapp, name="proposal_follow_up_whatsapp"),
+    path("propostas/<int:pk>/garantia/nova/", views.proposal_warranty_create, name="proposal_warranty_create"),
+
+    path("garantias/", views.asset_list, name="asset_list"),
+    path("garantias/<int:pk>/", views.asset_detail, name="asset_detail"),
+    path("garantias/<int:pk>/novo-servico/", views.asset_service_create, name="asset_service_create"),
 
     path("p/<uuid:token>/", views.public_proposal, name="public_proposal"),
     path("p/<uuid:token>/aceitar/", views.public_accept, name="public_accept"),
     path("p/<uuid:token>/recusar/", views.public_decline, name="public_decline"),
+
+    path("historico/<uuid:token>/", views.public_asset_history, name="public_asset_history"),
+    path("historico/<uuid:token>/qr.svg", views.asset_qr, name="asset_qr"),
 ]
