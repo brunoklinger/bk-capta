@@ -1,8 +1,12 @@
 from datetime import timedelta
+import uuid
+from xml.etree import ElementTree
 
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
-from django.test import TestCase
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
+from django.test import TestCase, TransactionTestCase
 from django.urls import reverse
 from django.utils import timezone
 
@@ -163,6 +167,9 @@ class DigitalWarrantyTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "image/svg+xml")
         self.assertIn(b"<svg", response.content)
+        root = ElementTree.fromstring(response.content)
+        self.assertEqual(root.tag, "{http://www.w3.org/2000/svg}svg")
+        self.assertTrue(root.findall(".//{http://www.w3.org/2000/svg}path"))
 
     def test_asset_private_pages_are_tenant_isolated(self):
         asset = Asset.objects.create(
@@ -236,3 +243,130 @@ class DigitalWarrantyTests(TestCase):
         self.assertRedirects(response, reverse("asset_detail", args=[asset.pk]))
         self.assertEqual(asset.service_records.count(), 1)
         self.assertEqual(asset.service_records.get().title, "Nova revisão")
+
+    def test_model_rejects_all_non_accepted_source_proposals(self):
+        asset = Asset.objects.create(company=self.company, customer=self.customer, name="Ativo")
+        for status in Proposal.Status.values:
+            if status == Proposal.Status.ACCEPTED:
+                continue
+            with self.subTest(status=status):
+                proposal = Proposal.objects.create(
+                    company=self.company, customer=self.customer, service_title=status, status=status,
+                )
+                with self.assertRaises(ValidationError):
+                    ServiceRecord.objects.create(asset=asset, proposal=proposal, title="Inválido")
+        self.assertFalse(ServiceRecord.objects.exists())
+
+    def test_same_company_different_customer_is_rejected(self):
+        customer = Customer.objects.create(company=self.company, name="Outro", phone="1")
+        asset = Asset.objects.create(company=self.company, customer=customer, name="Outro ativo")
+        with self.assertRaises(ValidationError):
+            ServiceRecord.objects.create(asset=asset, proposal=self.proposal, title="Inválido")
+        self.client.force_login(self.user)
+        response = self.client.post(
+            reverse("proposal_warranty_create", args=[self.proposal.pk]),
+            self.warranty_payload(existing_asset=asset.pk),
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["form"].errors)
+        self.assertFalse(ServiceRecord.objects.exists())
+
+    def test_foreign_asset_selection_and_private_posts_are_rejected(self):
+        company = CompanyProfile.objects.create(user=User.objects.create_user("foreign_warranty"), trade_name="Foreign")
+        customer = Customer.objects.create(company=company, name="Foreign", phone="1")
+        asset = Asset.objects.create(company=company, customer=customer, name="Foreign")
+        proposal = Proposal.objects.create(company=company, customer=customer, service_title="Foreign", status="ACCEPTED")
+        self.client.force_login(self.user)
+        response = self.client.post(
+            reverse("proposal_warranty_create", args=[self.proposal.pk]),
+            self.warranty_payload(existing_asset=asset.pk),
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["form"].errors)
+        self.assertEqual(self.client.post(reverse("asset_service_create", args=[asset.pk]), {}).status_code, 404)
+        self.assertEqual(self.client.post(reverse("proposal_warranty_create", args=[proposal.pk]), self.warranty_payload()).status_code, 404)
+        self.assertFalse(ServiceRecord.objects.exists())
+
+    def test_reused_asset_has_multiple_services_and_unique_stable_certificates(self):
+        asset = Asset.objects.create(company=self.company, customer=self.customer, name="Recorrente")
+        self.client.force_login(self.user)
+        for title in ("Primeiro serviço", "Segundo serviço"):
+            response = self.client.post(
+                reverse("proposal_warranty_create", args=[self.proposal.pk]),
+                self.warranty_payload(existing_asset=asset.pk, service_title=title),
+            )
+            self.assertRedirects(response, reverse("asset_detail", args=[asset.pk]))
+        self.assertEqual(Asset.objects.count(), 1)
+        records = list(asset.service_records.all())
+        self.assertEqual(len(records), 2)
+        self.assertNotEqual(records[0].certificate_token, records[1].certificate_token)
+        token = records[0].certificate_token
+        records[0].title = "Título atualizado"
+        records[0].save()
+        records[0].refresh_from_db()
+        self.assertEqual(records[0].certificate_token, token)
+        self.assertIsInstance(token, uuid.UUID)
+
+    def test_public_pages_hide_private_notes_location_and_customer_fields(self):
+        private = " ".join((self.customer.name, self.customer.phone, self.customer.email,
+                            self.customer.document, self.customer.address))
+        asset = Asset.objects.create(company=self.company, customer=self.customer, name="Ativo", location=private, notes=private)
+        record = ServiceRecord.objects.create(asset=asset, proposal=self.proposal, title="Serviço", notes=private)
+        for route, token in (("public_asset_history", asset.public_token), ("public_service_certificate", record.certificate_token)):
+            response = self.client.get(reverse(route, args=[token]))
+            self.assertEqual(response.status_code, 200)
+            for value in (self.customer.name, self.customer.phone, self.customer.email, self.customer.document, self.customer.address):
+                self.assertNotContains(response, value)
+
+    def test_public_routes_require_uuid_and_active_asset(self):
+        asset = Asset.objects.create(company=self.company, customer=self.customer, name="Ativo")
+        record = ServiceRecord.objects.create(asset=asset, title="Serviço")
+        urls = (reverse("public_asset_history", args=[asset.public_token]),
+                reverse("public_service_certificate", args=[record.certificate_token]),
+                reverse("asset_qr", args=[asset.public_token]))
+        for url in urls:
+            self.assertEqual(self.client.get(url).status_code, 200)
+        for url in ("/historico/1/", "/historico/1/qr.svg", "/certificado/1/",
+                    reverse("public_asset_history", args=[uuid.uuid4()]),
+                    reverse("public_service_certificate", args=[uuid.uuid4()])):
+            self.assertEqual(self.client.get(url).status_code, 404)
+        asset.is_active = False
+        asset.save()
+        for url in urls:
+            self.assertEqual(self.client.get(url).status_code, 404)
+
+
+class WarrantyMigrationTests(TransactionTestCase):
+    def test_0005_preserves_existing_data_and_creates_assets_and_certificates(self):
+        before = [("core", "0004_proposal_follow_up")]
+        after = [("core", "0005_asset_service_record")]
+        executor = MigrationExecutor(connection)
+        latest = executor.loader.graph.leaf_nodes()
+        self.addCleanup(lambda: MigrationExecutor(connection).migrate(latest))
+        executor.migrate(before)
+        apps = executor.loader.project_state(before).apps
+        user = apps.get_model("auth", "User").objects.create(username="legacy_warranty")
+        company = apps.get_model("core", "CompanyProfile").objects.create(user=user, trade_name="Legacy", last_proposal_number=11)
+        customer = apps.get_model("core", "Customer").objects.create(company=company, name="Private", phone="123")
+        moment = timezone.now()
+        proposal = apps.get_model("core", "Proposal").objects.create(
+            company=company, customer=customer, number=11, service_title="Legacy", status="ACCEPTED", follow_up_at=moment,
+        )
+        event = apps.get_model("core", "ProposalEvent").objects.create(proposal=proposal, event="FOLLOW_UP")
+        executor = MigrationExecutor(connection)
+        executor.migrate(after)
+        apps = executor.loader.project_state(after).apps
+        migrated = apps.get_model("core", "Proposal").objects.get(pk=proposal.pk)
+        self.assertEqual(migrated.follow_up_at, moment)
+        self.assertEqual(migrated.public_token, proposal.public_token)
+        self.assertEqual(migrated.status, "ACCEPTED")
+        self.assertEqual(apps.get_model("core", "CompanyProfile").objects.get(pk=company.pk).last_proposal_number, 11)
+        self.assertEqual(apps.get_model("core", "ProposalEvent").objects.get(pk=event.pk).event, "FOLLOW_UP")
+        AssetModel = apps.get_model("core", "Asset")
+        RecordModel = apps.get_model("core", "ServiceRecord")
+        self.assertFalse(AssetModel.objects.exists())
+        self.assertFalse(RecordModel.objects.exists())
+        asset = AssetModel.objects.create(company_id=company.pk, customer_id=customer.pk, name="Migrated asset")
+        first = RecordModel.objects.create(asset=asset, proposal_id=proposal.pk, title="First")
+        second = RecordModel.objects.create(asset=asset, title="Second")
+        self.assertNotEqual(first.certificate_token, second.certificate_token)

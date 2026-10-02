@@ -437,6 +437,8 @@ class ServiceRecord(models.Model):
                 raise ValidationError({"proposal": "A proposta deve pertencer à mesma empresa do equipamento/ativo."})
             if self.proposal.customer_id != self.asset.customer_id:
                 raise ValidationError({"proposal": "A proposta deve pertencer ao mesmo cliente do equipamento/ativo."})
+            if self.proposal.status != Proposal.Status.ACCEPTED:
+                raise ValidationError({"proposal": "A garantia digital exige uma proposta aceita."})
 
     def save(self, *args, **kwargs):
         self.clean()
