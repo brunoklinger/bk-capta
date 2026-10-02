@@ -34,6 +34,31 @@
   </section>
 </div>
 
+{% if maintenance_schedules %}
+<section class="panel maintenance-panel">
+  <div class="panel-head">
+    <div>
+      <div class="eyebrow">PRÓXIMO RETORNO</div>
+      <h2>Manutenção programada</h2>
+    </div>
+    <a href="{% url 'maintenance_list' %}">Ver manutenções</a>
+  </div>
+  {% for schedule in maintenance_schedules %}
+    <div class="maintenance-mini-row">
+      <div>
+        <strong>{{ schedule.due_date|date:"d/m/Y" }}</strong>
+        <span>{% if schedule.interval_months %}Retorno programado em {{ schedule.interval_months }} meses{% else %}Data personalizada{% endif %}</span>
+      </div>
+      {% if schedule.is_overdue %}
+        <span class="maintenance-status overdue">Atrasada</span>
+      {% else %}
+        <span class="maintenance-status upcoming">Programada</span>
+      {% endif %}
+    </div>
+  {% endfor %}
+</section>
+{% endif %}
+
 <section class="panel">
   <div class="panel-head">
     <div>
