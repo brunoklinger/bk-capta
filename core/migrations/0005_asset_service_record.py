@@ -37,6 +37,7 @@ class Migration(migrations.Migration):
             name="ServiceRecord",
             fields=[
                 ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                ("certificate_token", models.UUIDField(default=uuid.uuid4, editable=False, unique=True)),
                 ("service_date", models.DateField(default=django.utils.timezone.localdate, verbose_name="Data do serviço")),
                 ("title", models.CharField(max_length=180, verbose_name="Serviço realizado")),
                 ("description", models.TextField(blank=True, verbose_name="Descrição do serviço")),
