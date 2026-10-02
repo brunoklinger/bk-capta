@@ -367,7 +367,11 @@ def asset_list(request):
         .select_related("customer")
         .prefetch_related("service_records")
     )
-    return render(request, "core/asset_list.html", {"assets": assets})
+    return render(request, "core/asset_list.html", {
+        "assets": assets,
+        "company": company,
+        "labels": company.proposal_labels,
+    })
 
 
 @login_required
@@ -384,6 +388,7 @@ def asset_detail(request, pk):
         "asset": asset,
         "public_url": public_url,
         "qr_url": qr_url,
+        "labels": company.proposal_labels,
     })
 
 
@@ -392,7 +397,7 @@ def asset_detail(request, pk):
 def proposal_warranty_create(request, pk):
     company = get_object_or_404(CompanyProfile, user=request.user)
     proposal = get_object_or_404(
-        Proposal.objects.select_related("customer", "company"),
+        Proposal.objects.select_related("customer", "company").prefetch_related("items"),
         pk=pk,
         company=company,
     )
@@ -413,6 +418,7 @@ def proposal_warranty_create(request, pk):
         "form": form,
         "proposal": proposal,
         "title": "Gerar garantia digital",
+        "labels": company.proposal_labels,
     })
 
 
@@ -435,6 +441,7 @@ def asset_service_create(request, pk):
         "form": form,
         "asset": asset,
         "title": "Registrar novo serviço",
+        "labels": company.proposal_labels,
     })
 
 
@@ -451,6 +458,7 @@ def public_asset_history(request, token):
         "asset": asset,
         "company": asset.company,
         "whatsapp_url": whatsapp_url,
+        "labels": asset.company.proposal_labels,
     })
 
 
@@ -470,6 +478,7 @@ def public_service_certificate(request, token):
         "company": record.asset.company,
         "history_url": history_url,
         "whatsapp_url": whatsapp_url,
+        "labels": record.asset.company.proposal_labels,
     })
 
 
