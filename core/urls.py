@@ -29,4 +29,5 @@ urlpatterns = [
 
     path("historico/<uuid:token>/", views.public_asset_history, name="public_asset_history"),
     path("historico/<uuid:token>/qr.svg", views.asset_qr, name="asset_qr"),
+    path("certificado/<uuid:token>/", views.public_service_certificate, name="public_service_certificate"),
 ]
