@@ -1,4 +1,5 @@
 from copy import copy
+from datetime import timedelta
 from urllib.parse import quote
 import re
 
@@ -61,9 +62,17 @@ def dashboard(request):
 
     Proposal.expire_overdue(company)
     qs = Proposal.objects.filter(company=company).select_related("customer")
+    follow_up_cutoff = timezone.now() - timedelta(hours=24)
+    follow_up_qs = qs.filter(
+        status=Proposal.Status.VIEWED,
+        last_viewed_at__lte=follow_up_cutoff,
+        follow_up_at__isnull=True,
+    ).order_by("last_viewed_at")
     context = {
         "company": company,
         "recent": qs[:8],
+        "follow_up_candidates": follow_up_qs[:5],
+        "follow_up_count": follow_up_qs.count(),
         "total_proposals": qs.count(),
         "open_count": qs.exclude(status__in=[Proposal.Status.ACCEPTED, Proposal.Status.DECLINED, Proposal.Status.EXPIRED]).count(),
         "accepted_count": qs.filter(status=Proposal.Status.ACCEPTED).count(),
@@ -242,6 +251,35 @@ def proposal_duplicate(request, pk):
     ])
     messages.success(request, f"Proposta duplicada como #{new.number}.")
     return redirect("proposal_edit", pk=new.pk)
+
+
+@login_required
+def proposal_follow_up_whatsapp(request, pk):
+    if request.method != "POST":
+        raise Http404
+
+    company = get_object_or_404(CompanyProfile, user=request.user)
+    proposal = get_object_or_404(
+        Proposal.objects.select_related("customer"),
+        pk=pk,
+        company=company,
+    )
+
+    if not proposal.mark_follow_up(min_delay_hours=24):
+        messages.info(
+            request,
+            "Esta proposta ainda não está pronta para o follow-up ou já recebeu uma retomada.",
+        )
+        return redirect("proposal_detail", pk=proposal.pk)
+
+    text = (
+        f"Olá, {proposal.customer.name}! Tudo bem? "
+        f"Passando para saber se você conseguiu analisar a proposta #{proposal.number}. "
+        "Ficou alguma dúvida ou existe algo que eu possa esclarecer para ajudar na sua decisão?"
+    )
+    phone = _digits(proposal.customer.phone)
+    wa = f"https://wa.me/{phone}?text={quote(text)}" if phone else f"https://wa.me/?text={quote(text)}"
+    return HttpResponseRedirect(wa)
 
 
 @login_required
