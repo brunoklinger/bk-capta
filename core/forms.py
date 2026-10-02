@@ -288,6 +288,19 @@ class WarrantyServiceForm(forms.Form):
 
 
 class ServiceRecordForm(forms.ModelForm):
+    def clean(self):
+        cleaned = super().clean()
+        if (
+            cleaned.get("service_date")
+            and cleaned.get("warranty_text")
+            and not cleaned.get("warranty_until")
+        ):
+            cleaned["warranty_until"] = warranty_end_date(
+                cleaned["service_date"],
+                cleaned["warranty_text"],
+            )
+        return cleaned
+
     class Meta:
         model = ServiceRecord
         fields = (
