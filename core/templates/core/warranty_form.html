@@ -43,6 +43,17 @@
     <div class="field full">{{ form.notes.label_tag }}{{ form.notes }}{{ form.notes.errors }}</div>
   </div>
 
+  <div class="form-section-head warranty-divider">
+    <div class="eyebrow">3. RETORNO DO CLIENTE</div>
+    <h2>Programe a próxima manutenção</h2>
+    <p>O BK Capta lembrará você quando chegar a hora de retomar o contato com o cliente.</p>
+  </div>
+
+  <div class="form-grid">
+    <div class="field">{{ form.maintenance_interval_months.label_tag }}{{ form.maintenance_interval_months }}{{ form.maintenance_interval_months.errors }}</div>
+    <div class="field">{{ form.maintenance_due_date.label_tag }}{{ form.maintenance_due_date }}{{ form.maintenance_due_date.errors }}{% if form.maintenance_due_date.help_text %}<small>{{ form.maintenance_due_date.help_text }}</small>{% endif %}</div>
+  </div>
+
   <div class="actions">
     <button class="btn primary" type="submit">Gerar garantia digital</button>
     <a class="btn ghost" href="{% url 'proposal_detail' proposal.pk %}">Cancelar</a>
