@@ -1,4 +1,5 @@
 import uuid
+from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth.models import User
@@ -301,7 +302,7 @@ class Proposal(models.Model):
             return False
         if self.valid_until and self.valid_until < timezone.localdate():
             return False
-        return self.last_viewed_at <= now - timezone.timedelta(hours=min_delay_hours)
+        return self.last_viewed_at <= now - timedelta(hours=min_delay_hours)
 
     def mark_follow_up(self, now=None, min_delay_hours=24):
         now = now or timezone.now()
