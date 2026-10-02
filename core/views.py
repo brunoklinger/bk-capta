@@ -187,6 +187,7 @@ def proposal_detail(request, pk):
     return render(request, "core/proposal_detail.html", {
         "proposal": proposal,
         "public_url": public_url,
+        "can_follow_up": proposal.can_follow_up(),
     })
 
 
