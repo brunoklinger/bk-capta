@@ -459,3 +459,100 @@ class ServiceRecord(models.Model):
 
     def __str__(self):
         return f"{self.title} — {self.asset.name} ({self.service_date:%d/%m/%Y})"
+
+
+class MaintenanceSchedule(models.Model):
+    """Próximo retorno recomendado para um ativo/equipamento."""
+
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "Pendente"
+        COMPLETED = "COMPLETED", "Concluída"
+        CANCELLED = "CANCELLED", "Cancelada"
+
+    asset = models.ForeignKey(Asset, on_delete=models.CASCADE, related_name="maintenance_schedules")
+    source_service_record = models.OneToOneField(
+        ServiceRecord,
+        on_delete=models.SET_NULL,
+        related_name="maintenance_schedule",
+        blank=True,
+        null=True,
+        verbose_name="Serviço de origem",
+    )
+    due_date = models.DateField("Próxima manutenção")
+    interval_months = models.PositiveSmallIntegerField("Intervalo em meses", blank=True, null=True)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    last_contacted_at = models.DateTimeField("Último contato", blank=True, null=True)
+    contact_count = models.PositiveIntegerField("Contatos", default=0)
+    completed_at = models.DateTimeField(blank=True, null=True)
+    cancelled_at = models.DateTimeField(blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["due_date", "id"]
+
+    def clean(self):
+        super().clean()
+        if self.source_service_record_id and self.source_service_record.asset_id != self.asset_id:
+            raise ValidationError({
+                "source_service_record": "O serviço de origem deve pertencer ao mesmo equipamento/ativo."
+            })
+
+    def save(self, *args, **kwargs):
+        self.clean()
+        super().save(*args, **kwargs)
+
+    @property
+    def is_overdue(self):
+        return self.status == self.Status.PENDING and self.due_date < timezone.localdate()
+
+    def mark_contacted(self):
+        if self.status != self.Status.PENDING:
+            return False
+        now = timezone.now()
+        changed = type(self).objects.filter(
+            pk=self.pk,
+            status=self.Status.PENDING,
+        ).update(
+            last_contacted_at=now,
+            contact_count=models.F("contact_count") + 1,
+            updated_at=now,
+        )
+        if changed:
+            self.refresh_from_db()
+        return bool(changed)
+
+    def complete(self):
+        if self.status != self.Status.PENDING:
+            return False
+        now = timezone.now()
+        changed = type(self).objects.filter(
+            pk=self.pk,
+            status=self.Status.PENDING,
+        ).update(
+            status=self.Status.COMPLETED,
+            completed_at=now,
+            updated_at=now,
+        )
+        if changed:
+            self.refresh_from_db()
+        return bool(changed)
+
+    def cancel(self):
+        if self.status != self.Status.PENDING:
+            return False
+        now = timezone.now()
+        changed = type(self).objects.filter(
+            pk=self.pk,
+            status=self.Status.PENDING,
+        ).update(
+            status=self.Status.CANCELLED,
+            cancelled_at=now,
+            updated_at=now,
+        )
+        if changed:
+            self.refresh_from_db()
+        return bool(changed)
+
+    def __str__(self):
+        return f"{self.asset.name} — {self.due_date:%d/%m/%Y}"
