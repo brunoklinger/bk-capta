@@ -342,3 +342,42 @@ ul.errorlist{color:#a32346;margin:0;padding-left:18px;font-size:13px}
   .history-warranty{grid-template-columns:1fr}
   .history-trust .btn{width:100%}
 }
+
+
+.service-record-actions{margin-top:15px}
+.history-certificate-link{display:inline-block;margin-top:14px;font-size:12px;font-weight:750;color:var(--company-primary);text-decoration:none}
+.certificate-hero{padding:42px 0 84px;background:linear-gradient(135deg,var(--company-primary),#0b3569);color:white;border-top:4px solid var(--company-secondary)}
+.certificate-brand{display:flex;align-items:center;gap:16px}
+.certificate-brand h1{margin:4px 0 5px;color:white}
+.certificate-brand p{margin:0;color:#d9e7f8;font-size:13px}
+.certificate-seal{width:62px;height:62px;border-radius:50%;display:grid;place-items:center;background:var(--company-secondary);color:#05274c;font-size:30px;font-weight:900;box-shadow:0 0 0 8px #ffffff18}
+.certificate-card{position:relative;margin-top:-48px;margin-bottom:28px;background:white;border:1px solid #dfe6ef;border-radius:20px;box-shadow:0 20px 60px #071a3a14;overflow:hidden}
+.certificate-title{padding:30px;border-bottom:1px solid #e5eaf0}
+.certificate-title h2{margin:7px 0 6px;font-size:27px}
+.certificate-title p{margin:0;color:#718095}
+.certificate-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:26px 30px;border-bottom:1px solid #e5eaf0}
+.certificate-grid>div{padding:16px;border-radius:12px;background:#f6f9fc;border:1px solid #e2e8ef}
+.certificate-grid span,.certificate-grid strong{display:block}
+.certificate-grid span{font-size:10px;color:#7a8797;margin-bottom:5px}
+.certificate-grid strong{font-size:14px}
+.certificate-section{padding:24px 30px;border-bottom:1px solid #e5eaf0}
+.certificate-section p{margin:8px 0 0;color:#5f7185;line-height:1.65}
+.certificate-verification{display:flex;justify-content:space-between;align-items:center;gap:24px;padding:24px 30px;background:#f7fbff;border-bottom:1px solid #e0e9f1}
+.certificate-verification p{margin:7px 0 9px;color:#65778a;font-size:12px;line-height:1.55}
+.certificate-verification code{font-size:10px;color:#4f6276;word-break:break-all}
+.certificate-status{display:inline-flex;white-space:nowrap;border-radius:999px;padding:8px 11px;background:#eef1f5;color:#697789;font-size:11px;font-weight:800}
+.certificate-status.active{background:#e4f6ec;color:var(--success)}
+.certificate-actions{display:flex;gap:10px;padding:24px 30px}
+.certificate-footer{display:flex;flex-wrap:wrap;gap:10px 20px;padding:18px 30px;background:#071a3a;color:white;font-size:11px}
+.certificate-footer strong{margin-right:auto}
+.certificate-footer span{color:#cdd9e8}
+
+@media(max-width:700px){
+  .certificate-hero{padding:30px 0 70px}
+  .certificate-card{margin-top:-40px;border-radius:16px}
+  .certificate-title,.certificate-grid,.certificate-section,.certificate-verification,.certificate-actions{padding-left:22px;padding-right:22px}
+  .certificate-grid{grid-template-columns:1fr}
+  .certificate-verification,.certificate-actions{align-items:flex-start;flex-direction:column}
+  .certificate-actions .btn{width:100%}
+  .certificate-footer{padding:18px 22px;flex-direction:column}
+}
