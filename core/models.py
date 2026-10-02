@@ -316,6 +316,10 @@ class Proposal(models.Model):
                 pk=self.pk,
                 status=self.Status.VIEWED,
                 follow_up_at__isnull=True,
+                last_viewed_at__lte=now - timedelta(hours=min_delay_hours),
+            ).filter(
+                models.Q(valid_until__isnull=True)
+                | models.Q(valid_until__gte=timezone.localdate())
             ).update(follow_up_at=now, updated_at=now)
             if changed:
                 ProposalEvent.objects.create(
