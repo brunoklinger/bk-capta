@@ -1,5 +1,4 @@
 {% extends "core/base.html" %}
-{% load static %}
 {% block content %}
 <div class="page-head">
   <div>
@@ -11,13 +10,16 @@
 
 <form method="post" class="panel warranty-form">
   {% csrf_token %}
-  {% if form.non_field_errors %}{{ form.non_field_errors }}{% endif %}
+  {% if form.non_field_errors %}
+    {{ form.non_field_errors }}
+  {% endif %}
 
   <div class="form-section-head">
     <div class="eyebrow">1. {{ labels.asset_label|upper }}</div>
     <h2>O que recebeu o serviço?</h2>
     <p>Use {{ labels.asset_label|lower }} já cadastrado ou registre um novo. O mesmo histórico poderá receber novos serviços no futuro.</p>
   </div>
+
   <div class="form-grid">
     <div class="field full">{{ form.existing_asset.label_tag }}{{ form.existing_asset }}{{ form.existing_asset.errors }}</div>
     <div class="field">{{ form.asset_name.label_tag }}{{ form.asset_name }}{{ form.asset_name.errors }}</div>
@@ -31,6 +33,7 @@
     <div class="eyebrow">2. SERVIÇO E GARANTIA</div>
     <h2>Registre o que foi feito</h2>
   </div>
+
   <div class="form-grid">
     <div class="field">{{ form.service_date.label_tag }}{{ form.service_date }}{{ form.service_date.errors }}</div>
     <div class="field">{{ form.service_title.label_tag }}{{ form.service_title }}{{ form.service_title.errors }}</div>
@@ -45,5 +48,4 @@
     <a class="btn ghost" href="{% url 'proposal_detail' proposal.pk %}">Cancelar</a>
   </div>
 </form>
-<script src="{% static 'core/warranty-form.js' %}" defer></script>
-{% endblock %>
+{% endblock %}
