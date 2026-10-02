@@ -12,6 +12,7 @@
   <style>:root{--company-primary:{{ proposal.company.primary_color }};--company-secondary:{{ proposal.company.secondary_color }};}</style>
 </head>
 <body class="public-body">
+  {% with labels=proposal.company.proposal_labels %}
   {% include 'core/includes/public_icons.html' %}
   <header class="proposal-hero">
     <div class="proposal-shell">
@@ -38,7 +39,7 @@
 
       <div class="proposal-hero-grid">
         <div class="proposal-hero-copy">
-          <p class="proposal-eyebrow"><span class="accent-dot" aria-hidden="true"></span>Proposta comercial #{{ proposal.number }}</p>
+          <p class="proposal-eyebrow"><span class="accent-dot" aria-hidden="true"></span>{{ labels.proposal_heading }} #{{ proposal.number }}</p>
           <h1>{{ proposal.service_title }}</h1>
           <p class="proposal-for">Preparada especialmente para <strong>{{ proposal.customer.name }}</strong>.</p>
           <p class="proposal-hero-subtitle">Seu projeto merece uma proposta à altura. Conheça os itens, o investimento e as condições que preparamos para você.</p>
@@ -60,7 +61,7 @@
     <section class="proposal-section solution-section" id="proposal-solution" aria-labelledby="solution-title">
       <div class="section-heading">
         <div><p class="proposal-eyebrow">01 / Sua solução</p><h2 id="solution-title">Pensada para o seu projeto.</h2></div>
-        <p>Conheça o que está incluído na sua proposta.</p>
+        <p>{{ labels.items_heading }}</p>
       </div>
       {% if proposal.description %}<div class="solution-description">{{ proposal.description|linebreaksbr }}</div>{% endif %}
       <div class="solution-list">
@@ -68,7 +69,7 @@
           <article class="solution-card">
             <div class="solution-visual" aria-hidden="true">
               <span class="solution-index">{{ forloop.counter|stringformat:"02d" }}</span>
-              {% include 'core/includes/public_icon.html' with icon='climate' %}
+              {% include 'core/includes/public_icon.html' with icon='spark' %}
               <span class="solution-visual-caption">Seu projeto em foco</span>
             </div>
             <div class="solution-details">
@@ -90,21 +91,21 @@
     <section class="proposal-section" aria-labelledby="terms-title">
       <div class="section-heading"><div><p class="proposal-eyebrow">02 / Condições</p><h2 id="terms-title">Cada detalhe, bem combinado.</h2></div><p>As condições da sua proposta, em um só lugar.</p></div>
       <div class="proposal-terms">
-        <div class="proposal-term"><span class="term-icon">{% include 'core/includes/public_icon.html' with icon='shield' %}</span><span class="term-label">Garantia</span><strong>{{ proposal.warranty|default:"Consulte as condições" }}</strong></div>
-        <div class="proposal-term"><span class="term-icon">{% include 'core/includes/public_icon.html' with icon='clock' %}</span><span class="term-label">Prazo de execução</span><strong>{{ proposal.deadline|default:"A combinar" }}</strong></div>
-        <div class="proposal-term"><span class="term-icon">{% include 'core/includes/public_icon.html' with icon='card' %}</span><span class="term-label">Pagamento</span><strong>{{ proposal.payment_terms|default:"A combinar" }}</strong></div>
-        <div class="proposal-term"><span class="term-icon">{% include 'core/includes/public_icon.html' with icon='calendar' %}</span><span class="term-label">Validade da proposta</span><strong>{{ proposal.valid_until|date:"d/m/Y"|default:"Consulte as condições" }}</strong></div>
+        <div class="proposal-term"><span class="term-icon">{% include 'core/includes/public_icon.html' with icon='shield' %}</span><span class="term-label">{{ labels.warranty }}</span><strong>{{ proposal.warranty|default:"Consulte as condições" }}</strong></div>
+        <div class="proposal-term"><span class="term-icon">{% include 'core/includes/public_icon.html' with icon='clock' %}</span><span class="term-label">{{ labels.deadline }}</span><strong>{{ proposal.deadline|default:"A combinar" }}</strong></div>
+        <div class="proposal-term"><span class="term-icon">{% include 'core/includes/public_icon.html' with icon='card' %}</span><span class="term-label">{{ labels.payment_terms }}</span><strong>{{ proposal.payment_terms|default:"A combinar" }}</strong></div>
+        <div class="proposal-term"><span class="term-icon">{% include 'core/includes/public_icon.html' with icon='calendar' %}</span><span class="term-label">{{ labels.validity }}</span><strong>{{ proposal.valid_until|date:"d/m/Y"|default:"Consulte as condições" }}</strong></div>
       </div>
     </section>
 
     <section class="proposal-section investment-section" aria-labelledby="investment-title">
       <div class="investment-copy"><p class="proposal-eyebrow">03 / Investimento</p><h2 id="investment-title">Clareza para dar<br class="desktop-break"> o próximo passo.</h2><p>Revise a composição do investimento e escolha com todas as informações à mão.</p>{% if proposal.payment_terms %}<div class="investment-payment">{% include 'core/includes/public_icon.html' with icon='card' %}<div><span>Condições de pagamento</span><strong>{{ proposal.payment_terms }}</strong></div></div>{% endif %}</div>
       <div class="investment-summary">
-        <h3>Resumo do investimento</h3>
+        <h3>{{ labels.summary_heading }}</h3>
         <dl class="investment-breakdown">
           <div><dt>Itens da proposta</dt><dd>R$ {{ proposal.items_subtotal|floatformat:"2g" }}</dd></div>
-          {% if proposal.installation_fee %}<div><dt>Instalação / serviço</dt><dd>R$ {{ proposal.installation_fee|floatformat:"2g" }}</dd></div>{% endif %}
-          {% if proposal.discount %}<div class="investment-discount"><dt>Desconto</dt><dd>− R$ {{ proposal.discount|floatformat:"2g" }}</dd></div>{% endif %}
+          {% if proposal.installation_fee %}<div><dt>{{ labels.additional_service }}</dt><dd>R$ {{ proposal.installation_fee|floatformat:"2g" }}</dd></div>{% endif %}
+          {% if proposal.discount %}<div class="investment-discount"><dt>{{ labels.discount }}</dt><dd>− R$ {{ proposal.discount|floatformat:"2g" }}</dd></div>{% endif %}
         </dl>
         <div class="investment-final"><span>Investimento total</span><strong>R$ {{ proposal.total|floatformat:"2g" }}</strong></div>
       </div>
@@ -122,8 +123,8 @@
       {% else %}
         <div class="action-heading"><span class="action-mark" aria-hidden="true">{% include 'core/includes/public_icon.html' with icon='check' %}</span><p class="proposal-eyebrow">Seu próximo passo</p><h2 id="decision-title">Vamos tirar seu projeto do papel?</h2><p>Revise os detalhes acima. Quando estiver pronto, confirme sua aprovação ou converse com a gente.</p></div>
         <div class="proposal-buttons{% if whatsapp_url == '#' %} single-action{% endif %}">
-          <form method="post" action="{% url 'public_accept' proposal.public_token %}">{% csrf_token %}<button class="public-cta-primary" type="submit">{% include 'core/includes/public_icon.html' with icon='check' %}Aceitar proposta{% include 'core/includes/public_icon.html' with icon='arrow' %}</button></form>
-          {% if whatsapp_url != "#" %}<a class="public-cta-secondary" href="{{ whatsapp_url }}">{% include 'core/includes/public_icon.html' with icon='message' %}Tenho uma dúvida</a>{% endif %}
+          <form method="post" action="{% url 'public_accept' proposal.public_token %}">{% csrf_token %}<button class="public-cta-primary" type="submit">{% include 'core/includes/public_icon.html' with icon='check' %}{{ labels.accept_cta }}{% include 'core/includes/public_icon.html' with icon='arrow' %}</button></form>
+          {% if whatsapp_url != "#" %}<a class="public-cta-secondary" href="{{ whatsapp_url }}">{% include 'core/includes/public_icon.html' with icon='message' %}{{ labels.question_cta }}</a>{% endif %}
         </div>
         <p class="action-footnote">Seu aceite será registrado nesta proposta.</p>
         <form class="proposal-decline" method="post" action="{% url 'public_decline' proposal.public_token %}">{% csrf_token %}<button type="submit">Não tenho interesse</button></form>
@@ -135,5 +136,6 @@
     <div><strong>{{ proposal.company.trade_name }}</strong>{% if proposal.company.address %}<p>{{ proposal.company.address }}</p>{% endif %}</div>
     <p class="powered-by">Proposta digital criada com <span class="bk-wordmark">BK <span>Capta</span><span class="bk-dot" aria-hidden="true"></span></span></p>
   </footer>
+  {% endwith %}
 </body>
 </html>

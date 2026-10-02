@@ -332,7 +332,8 @@ class NumberMigrationTests(TransactionTestCase):
     def test_existing_numbers_initialize_company_counters(self):
         from django.db.migrations.executor import MigrationExecutor
         before = [("core", "0001_initial")]
-        after = [("core", "0002_companyprofile_last_proposal_number")]
+        counter_migration = [("core", "0002_companyprofile_last_proposal_number")]
+        latest = [("core", "0003_generic_proposal_engine")]
         executor = MigrationExecutor(connection)
         executor.migrate(before)
         try:
@@ -346,10 +347,14 @@ class NumberMigrationTests(TransactionTestCase):
             ProposalModel.objects.create(company=company, customer=customer, number=12, service_title="Legacy")
             empty = Company.objects.create(user=UserModel.objects.create(username="empty"), trade_name="Empty")
             executor = MigrationExecutor(connection)
-            executor.migrate(after)
-            self.assertEqual(CompanyProfile.objects.get(pk=company.pk).last_proposal_number, 12)
-            self.assertEqual(CompanyProfile.objects.get(pk=empty.pk).last_proposal_number, 0)
+            executor.migrate(counter_migration)
+            migrated_apps = executor.loader.project_state(counter_migration).apps
+            MigratedCompany = migrated_apps.get_model("core", "CompanyProfile")
+            self.assertEqual(MigratedCompany.objects.get(pk=company.pk).last_proposal_number, 12)
+            self.assertEqual(MigratedCompany.objects.get(pk=empty.pk).last_proposal_number, 0)
+            executor = MigrationExecutor(connection)
+            executor.migrate(latest)
             self.assertEqual(Proposal.objects.create(company_id=company.pk, customer_id=customer.pk,
                                                    service_title="Next").number, 13)
         finally:
-            MigrationExecutor(connection).migrate(after)
+            MigrationExecutor(connection).migrate(latest)
