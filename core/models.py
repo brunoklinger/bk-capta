@@ -158,6 +158,7 @@ class Proposal(models.Model):
         VIEWED = "VIEWED", "Visualizada"
         ACCEPTED = "ACCEPTED", "Aceita"
         DECLINED = "DECLINED", "Recusada"
+        FOLLOW_UP = "FOLLOW_UP", "Follow-up iniciado"
         EXPIRED = "EXPIRED", "Expirada"
 
     company = models.ForeignKey(CompanyProfile, on_delete=models.CASCADE, related_name="proposals")
@@ -189,6 +190,12 @@ class Proposal(models.Model):
     sent_at = models.DateTimeField(blank=True, null=True)
     accepted_at = models.DateTimeField(blank=True, null=True)
     declined_at = models.DateTimeField(blank=True, null=True)
+    follow_up_at = models.DateTimeField(
+        "Follow-up iniciado em",
+        blank=True,
+        null=True,
+        help_text="Momento em que o técnico abriu a retomada da proposta pelo BK Capta.",
+    )
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -283,6 +290,40 @@ class Proposal(models.Model):
             if first:
                 ProposalEvent.objects.create(proposal=self, event=ProposalEvent.Event.VIEWED)
             self.refresh_from_db()
+
+    def can_follow_up(self, now=None, min_delay_hours=24):
+        now = now or timezone.now()
+        if (
+            self.status != self.Status.VIEWED
+            or not self.last_viewed_at
+            or self.follow_up_at
+        ):
+            return False
+        if self.valid_until and self.valid_until < timezone.localdate():
+            return False
+        return self.last_viewed_at <= now - timezone.timedelta(hours=min_delay_hours)
+
+    def mark_follow_up(self, now=None, min_delay_hours=24):
+        now = now or timezone.now()
+        with transaction.atomic():
+            current = type(self).objects.select_for_update().get(pk=self.pk)
+            current._expire()
+            current.refresh_from_db()
+            if not current.can_follow_up(now=now, min_delay_hours=min_delay_hours):
+                self.refresh_from_db()
+                return False
+            changed = type(self).objects.filter(
+                pk=self.pk,
+                status=self.Status.VIEWED,
+                follow_up_at__isnull=True,
+            ).update(follow_up_at=now, updated_at=now)
+            if changed:
+                ProposalEvent.objects.create(
+                    proposal_id=self.pk,
+                    event=ProposalEvent.Event.FOLLOW_UP,
+                )
+            self.refresh_from_db()
+        return bool(changed)
 
     def __str__(self):
         return f"Proposta #{self.number} - {self.customer.name}"
