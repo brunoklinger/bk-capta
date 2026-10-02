@@ -29,6 +29,7 @@
     </div>
     <a class="copy-box" href="{{ public_url }}" target="_blank" rel="noopener">{{ public_url }}</a>
     <a class="btn wide" href="{{ public_url }}" target="_blank" rel="noopener">Visualizar como cliente</a>
+    <a class="btn ghost wide" href="{{ qr_url }}" download="qr-historico.svg">Baixar QR Code (SVG)</a>
   </section>
 </div>
 
@@ -59,6 +60,9 @@
         {% if record.proposal %}
           <div><span>Proposta</span><strong>#{{ record.proposal.number }}</strong></div>
         {% endif %}
+      </div>
+      <div class="service-record-actions">
+        <a class="btn ghost" href="{% url 'public_service_certificate' record.certificate_token %}" target="_blank" rel="noopener">Ver certificado digital</a>
       </div>
       {% if record.notes %}<div class="service-notes">{{ record.notes }}</div>{% endif %}
     </article>
