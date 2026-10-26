@@ -1,0 +1,60 @@
+{% extends "core/base.html" %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">MANUTENÇÕES</div>
+    <h1>Retornos programados</h1>
+    <p>Veja quem está na hora de chamar de volta e transforme serviço avulso em recorrência.</p>
+  </div>
+</div>
+
+<section class="panel">
+  {% if schedules %}
+    <div class="maintenance-list">
+      {% for schedule in schedules %}
+        <div class="maintenance-row maintenance-row-full">
+          <div class="maintenance-date-block">
+            <span>{{ schedule.due_date|date:"M"|upper }}</span>
+            <strong>{{ schedule.due_date|date:"d" }}</strong>
+          </div>
+          <div class="maintenance-copy">
+            <strong>{{ schedule.asset.customer.name }}</strong>
+            <span>{{ schedule.asset.name }}</span>
+            <small>
+              Prevista para {{ schedule.due_date|date:"d/m/Y" }}
+              {% if schedule.is_overdue %}
+                · <b>Atrasada</b>
+              {% elif schedule.interval_months %}
+                · intervalo de {{ schedule.interval_months }} meses
+              {% endif %}
+            </small>
+            {% if schedule.last_contacted_at %}
+              <small>Último contato há {{ schedule.last_contacted_at|timesince }} · {{ schedule.contact_count }} contato{{ schedule.contact_count|pluralize }}</small>
+            {% endif %}
+          </div>
+          <div class="maintenance-actions maintenance-actions-stack">
+            <form method="post" action="{% url 'maintenance_contact_whatsapp' schedule.pk %}" target="_blank">
+              {% csrf_token %}
+              <button class="btn whatsapp" type="submit">Chamar no WhatsApp</button>
+            </form>
+            <form method="post" action="{% url 'maintenance_complete' schedule.pk %}">
+              {% csrf_token %}
+              <button class="btn ghost" type="submit">Marcar concluída</button>
+            </form>
+            <form method="post" action="{% url 'maintenance_cancel' schedule.pk %}">
+              {% csrf_token %}
+              <button class="btn decline" type="submit">Cancelar lembrete</button>
+            </form>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty">
+      <h3>Nenhuma manutenção pendente.</h3>
+      <p>Ao registrar um serviço ou gerar uma garantia, você pode programar a próxima manutenção.</p>
+      <a class="btn primary" href="{% url 'asset_list' %}">Ver garantias e equipamentos</a>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

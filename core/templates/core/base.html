@@ -18,6 +18,7 @@
         <a class="{% if 'proposal' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'proposal_list' %}">Propostas</a>
         <a class="{% if 'customer' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'customer_list' %}">Clientes</a>
         <a class="{% if 'asset' in request.resolver_match.url_name or 'warranty' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'asset_list' %}">Garantias</a>
+        <a class="{% if 'maintenance' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'maintenance_list' %}">Manutenções</a>
         <a class="{% if 'company' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'company_settings' %}">Empresa</a>
         <form method="post" action="{% url 'logout' %}" class="inline">
           {% csrf_token %}

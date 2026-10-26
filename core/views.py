@@ -28,7 +28,16 @@ from .forms import (
     SignUpForm,
     WarrantyServiceForm,
 )
-from .models import Asset, CompanyProfile, Customer, Proposal, ProposalEvent, ProposalItem, ServiceRecord
+from .models import (
+    Asset,
+    CompanyProfile,
+    Customer,
+    MaintenanceSchedule,
+    Proposal,
+    ProposalEvent,
+    ProposalItem,
+    ServiceRecord,
+)
 
 
 def _company(user):
@@ -80,11 +89,26 @@ def dashboard(request):
         last_viewed_at__lte=follow_up_cutoff,
         follow_up_at__isnull=True,
     ).order_by("last_viewed_at")
+    maintenance_limit = timezone.localdate() + timedelta(days=30)
+    maintenance_qs = (
+        MaintenanceSchedule.objects.filter(
+            asset__company=company,
+            status=MaintenanceSchedule.Status.PENDING,
+            due_date__lte=maintenance_limit,
+        )
+        .select_related("asset__customer")
+        .order_by("due_date")
+    )
     context = {
         "company": company,
         "recent": qs[:8],
         "follow_up_candidates": follow_up_qs[:5],
         "follow_up_count": follow_up_qs.count(),
+        "maintenance_candidates": maintenance_qs[:5],
+        "maintenance_count": maintenance_qs.count(),
+        "maintenance_overdue_count": maintenance_qs.filter(
+            due_date__lt=timezone.localdate()
+        ).count(),
         "total_proposals": qs.count(),
         "open_count": qs.exclude(status__in=[Proposal.Status.ACCEPTED, Proposal.Status.DECLINED, Proposal.Status.EXPIRED]).count(),
         "accepted_count": qs.filter(status=Proposal.Status.ACCEPTED).count(),
@@ -389,6 +413,9 @@ def asset_detail(request, pk):
         "public_url": public_url,
         "qr_url": qr_url,
         "labels": company.proposal_labels,
+        "maintenance_schedules": asset.maintenance_schedules.filter(
+            status=MaintenanceSchedule.Status.PENDING
+        ).order_by("due_date"),
     })
 
 
@@ -450,21 +477,102 @@ def asset_service_create(request, pk):
     company = get_object_or_404(CompanyProfile, user=request.user)
     asset = get_object_or_404(Asset.objects.select_related("customer"), pk=pk, company=company)
     if request.method == "POST":
-        form = ServiceRecordForm(request.POST)
+        form = ServiceRecordForm(request.POST, company=company)
         if form.is_valid():
             record = form.save(commit=False)
             record.asset = asset
             record.save()
+            form.save_schedule(record)
             messages.success(request, "Novo serviço adicionado ao histórico.")
             return redirect("asset_detail", pk=asset.pk)
     else:
-        form = ServiceRecordForm(initial={"service_date": timezone.localdate()})
+        form = ServiceRecordForm(
+            initial={"service_date": timezone.localdate()},
+            company=company,
+        )
     return render(request, "core/service_record_form.html", {
         "form": form,
         "asset": asset,
         "title": "Registrar novo serviço",
         "labels": company.proposal_labels,
     })
+
+
+@login_required
+def maintenance_list(request):
+    company = get_object_or_404(CompanyProfile, user=request.user)
+    schedules = (
+        MaintenanceSchedule.objects.filter(
+            asset__company=company,
+            status=MaintenanceSchedule.Status.PENDING,
+        )
+        .select_related("asset__customer", "source_service_record")
+        .order_by("due_date")
+    )
+    return render(request, "core/maintenance_list.html", {
+        "schedules": schedules,
+        "today": timezone.localdate(),
+    })
+
+
+@login_required
+def maintenance_contact_whatsapp(request, pk):
+    if request.method != "POST":
+        raise Http404
+    company = get_object_or_404(CompanyProfile, user=request.user)
+    schedule = get_object_or_404(
+        MaintenanceSchedule.objects.select_related("asset__customer"),
+        pk=pk,
+        asset__company=company,
+        status=MaintenanceSchedule.Status.PENDING,
+    )
+    customer = schedule.asset.customer
+    if not schedule.mark_contacted():
+        messages.info(request, "Esta manutenção não está mais pendente.")
+        return redirect("maintenance_list")
+
+    if schedule.due_date < timezone.localdate():
+        timing = "já chegou a data recomendada"
+    else:
+        timing = "está chegando a data recomendada"
+    text = (
+        f"Olá, {customer.name}! Tudo bem? "
+        f"{timing.capitalize()} para a próxima manutenção de {schedule.asset.name}. "
+        "Quer agendar um horário?"
+    )
+    phone = _digits(customer.phone)
+    wa = f"https://wa.me/{phone}?text={quote(text)}" if phone else f"https://wa.me/?text={quote(text)}"
+    return HttpResponseRedirect(wa)
+
+
+@login_required
+def maintenance_complete(request, pk):
+    if request.method != "POST":
+        raise Http404
+    company = get_object_or_404(CompanyProfile, user=request.user)
+    schedule = get_object_or_404(
+        MaintenanceSchedule,
+        pk=pk,
+        asset__company=company,
+    )
+    if schedule.complete():
+        messages.success(request, "Manutenção marcada como concluída.")
+    return redirect("maintenance_list")
+
+
+@login_required
+def maintenance_cancel(request, pk):
+    if request.method != "POST":
+        raise Http404
+    company = get_object_or_404(CompanyProfile, user=request.user)
+    schedule = get_object_or_404(
+        MaintenanceSchedule,
+        pk=pk,
+        asset__company=company,
+    )
+    if schedule.cancel():
+        messages.success(request, "Lembrete de manutenção cancelado.")
+    return redirect("maintenance_list")
 
 
 def public_asset_history(request, token):

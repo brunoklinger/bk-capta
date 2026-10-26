@@ -24,6 +24,11 @@ urlpatterns = [
     path("garantias/<int:pk>/novo-servico/", views.asset_service_create, name="asset_service_create"),
     path("garantias/<int:pk>/etiqueta/", views.asset_label_print, name="asset_label_print"),
 
+    path("manutencoes/", views.maintenance_list, name="maintenance_list"),
+    path("manutencoes/<int:pk>/whatsapp/", views.maintenance_contact_whatsapp, name="maintenance_contact_whatsapp"),
+    path("manutencoes/<int:pk>/concluir/", views.maintenance_complete, name="maintenance_complete"),
+    path("manutencoes/<int:pk>/cancelar/", views.maintenance_cancel, name="maintenance_cancel"),
+
     path("p/<uuid:token>/", views.public_proposal, name="public_proposal"),
     path("p/<uuid:token>/aceitar/", views.public_accept, name="public_accept"),
     path("p/<uuid:token>/recusar/", views.public_decline, name="public_decline"),

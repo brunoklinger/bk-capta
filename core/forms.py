@@ -14,6 +14,7 @@ from .models import (
     Asset,
     CompanyProfile,
     Customer,
+    MaintenanceSchedule,
     Proposal,
     ProposalItem,
     ProposalTemplate,
@@ -27,6 +28,39 @@ def _add_calendar_months(value, months):
     month = month_index + 1
     day = min(value.day, calendar.monthrange(year, month)[1])
     return value.replace(year=year, month=month, day=day)
+
+
+MAINTENANCE_INTERVAL_CHOICES = (
+    ("", "Sem lembrete"),
+    ("3", "Em 3 meses"),
+    ("6", "Em 6 meses"),
+    ("12", "Em 12 meses"),
+)
+
+
+def maintenance_due_date(service_date, interval_months):
+    if not service_date or not interval_months:
+        return None
+    try:
+        months = int(interval_months)
+    except (TypeError, ValueError):
+        return None
+    if months <= 0:
+        return None
+    return _add_calendar_months(service_date, months)
+
+
+def complete_due_maintenance(asset, service_date):
+    now = timezone.now()
+    return MaintenanceSchedule.objects.filter(
+        asset=asset,
+        status=MaintenanceSchedule.Status.PENDING,
+        due_date__lte=service_date,
+    ).update(
+        status=MaintenanceSchedule.Status.COMPLETED,
+        completed_at=now,
+        updated_at=now,
+    )
 
 
 def warranty_end_date(service_date, warranty_text):
@@ -211,6 +245,18 @@ class WarrantyServiceForm(forms.Form):
         input_formats=["%Y-%m-%d"],
         widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
     )
+    maintenance_interval_months = forms.ChoiceField(
+        label="Próxima manutenção",
+        choices=MAINTENANCE_INTERVAL_CHOICES,
+        required=False,
+    )
+    maintenance_due_date = forms.DateField(
+        label="Data da próxima manutenção",
+        required=False,
+        input_formats=["%Y-%m-%d"],
+        widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+        help_text="Opcional. Se preenchida, substitui o intervalo acima.",
+    )
     notes = forms.CharField(
         label="Observações técnicas",
         required=False,
@@ -242,6 +288,11 @@ class WarrantyServiceForm(forms.Form):
             calculated_until = warranty_end_date(service_date, proposal.warranty)
             if calculated_until:
                 self.fields["warranty_until"].initial = calculated_until
+            interval = company.proposal_defaults.get("maintenance_interval_months")
+            if str(interval) in {"3", "6", "12"}:
+                self.fields["maintenance_interval_months"].initial = str(interval)
+                # Keep the optional override empty: without JavaScript the server
+                # must calculate from the submitted service date and interval.
 
     def clean(self):
         cleaned = super().clean()
@@ -260,6 +311,24 @@ class WarrantyServiceForm(forms.Form):
                 cleaned["service_date"],
                 cleaned["warranty_text"],
             )
+        if (
+            cleaned.get("service_date")
+            and cleaned.get("maintenance_interval_months")
+            and not cleaned.get("maintenance_due_date")
+        ):
+            cleaned["maintenance_due_date"] = maintenance_due_date(
+                cleaned["service_date"],
+                cleaned["maintenance_interval_months"],
+            )
+        if (
+            cleaned.get("maintenance_due_date")
+            and cleaned.get("service_date")
+            and cleaned["maintenance_due_date"] < cleaned["service_date"]
+        ):
+            self.add_error(
+                "maintenance_due_date",
+                "A próxima manutenção não pode ser anterior à data do serviço.",
+            )
         return cleaned
 
     @transaction.atomic
@@ -275,7 +344,7 @@ class WarrantyServiceForm(forms.Form):
                 serial_number=self.cleaned_data.get("serial_number", ""),
                 location=self.cleaned_data.get("location", ""),
             )
-        return ServiceRecord.objects.create(
+        record = ServiceRecord.objects.create(
             asset=asset,
             proposal=self.proposal,
             service_date=self.cleaned_data["service_date"],
@@ -285,9 +354,40 @@ class WarrantyServiceForm(forms.Form):
             warranty_until=self.cleaned_data.get("warranty_until"),
             notes=self.cleaned_data.get("notes", ""),
         )
+        complete_due_maintenance(asset, record.service_date)
+        due_date = self.cleaned_data.get("maintenance_due_date")
+        if due_date:
+            interval = self.cleaned_data.get("maintenance_interval_months")
+            MaintenanceSchedule.objects.create(
+                asset=asset,
+                source_service_record=record,
+                due_date=due_date,
+                interval_months=int(interval) if interval else None,
+            )
+        return record
 
 
 class ServiceRecordForm(forms.ModelForm):
+    maintenance_interval_months = forms.ChoiceField(
+        label="Próxima manutenção",
+        choices=MAINTENANCE_INTERVAL_CHOICES,
+        required=False,
+    )
+    maintenance_due_date = forms.DateField(
+        label="Data da próxima manutenção",
+        required=False,
+        input_formats=["%Y-%m-%d"],
+        widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+        help_text="Opcional. Se preenchida, substitui o intervalo acima.",
+    )
+
+    def __init__(self, *args, company=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self.is_bound and company is not None:
+            interval = company.proposal_defaults.get("maintenance_interval_months")
+            if str(interval) in {"3", "6", "12"}:
+                self.fields["maintenance_interval_months"].initial = str(interval)
+
     def clean(self):
         cleaned = super().clean()
         if (
@@ -299,7 +399,38 @@ class ServiceRecordForm(forms.ModelForm):
                 cleaned["service_date"],
                 cleaned["warranty_text"],
             )
+        if (
+            cleaned.get("service_date")
+            and cleaned.get("maintenance_interval_months")
+            and not cleaned.get("maintenance_due_date")
+        ):
+            cleaned["maintenance_due_date"] = maintenance_due_date(
+                cleaned["service_date"],
+                cleaned["maintenance_interval_months"],
+            )
+        if (
+            cleaned.get("maintenance_due_date")
+            and cleaned.get("service_date")
+            and cleaned["maintenance_due_date"] < cleaned["service_date"]
+        ):
+            self.add_error(
+                "maintenance_due_date",
+                "A próxima manutenção não pode ser anterior à data do serviço.",
+            )
         return cleaned
+
+    def save_schedule(self, record):
+        complete_due_maintenance(record.asset, record.service_date)
+        due_date = self.cleaned_data.get("maintenance_due_date")
+        if not due_date:
+            return None
+        interval = self.cleaned_data.get("maintenance_interval_months")
+        return MaintenanceSchedule.objects.create(
+            asset=record.asset,
+            source_service_record=record,
+            due_date=due_date,
+            interval_months=int(interval) if interval else None,
+        )
 
     class Meta:
         model = ServiceRecord
@@ -309,6 +440,8 @@ class ServiceRecordForm(forms.ModelForm):
             "description",
             "warranty_text",
             "warranty_until",
+            "maintenance_interval_months",
+            "maintenance_due_date",
             "notes",
         )
         widgets = {

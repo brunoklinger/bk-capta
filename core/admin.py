@@ -4,6 +4,7 @@ from .models import (
     Asset,
     CompanyProfile,
     Customer,
+    MaintenanceSchedule,
     Proposal,
     ProposalEvent,
     ProposalItem,
@@ -55,3 +56,10 @@ class ServiceRecordAdmin(admin.ModelAdmin):
     list_display = ("title", "asset", "service_date", "warranty_until", "proposal", "created_at")
     list_filter = ("service_date", "warranty_until")
     search_fields = ("title", "description", "asset__name", "asset__customer__name")
+
+
+@admin.register(MaintenanceSchedule)
+class MaintenanceScheduleAdmin(admin.ModelAdmin):
+    list_display = ("asset", "due_date", "status", "last_contacted_at", "contact_count")
+    list_filter = ("status", "due_date")
+    search_fields = ("asset__name", "asset__customer__name", "asset__company__trade_name")
