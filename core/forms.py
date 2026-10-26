@@ -291,10 +291,8 @@ class WarrantyServiceForm(forms.Form):
             interval = company.proposal_defaults.get("maintenance_interval_months")
             if str(interval) in {"3", "6", "12"}:
                 self.fields["maintenance_interval_months"].initial = str(interval)
-                self.fields["maintenance_due_date"].initial = maintenance_due_date(
-                    service_date,
-                    interval,
-                )
+                # Keep the optional override empty: without JavaScript the server
+                # must calculate from the submitted service date and interval.
 
     def clean(self):
         cleaned = super().clean()

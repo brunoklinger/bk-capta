@@ -54,10 +54,7 @@ class MaintenanceScheduleTests(TestCase):
         self.company.save()
         form = WarrantyServiceForm(company=self.company, proposal=self.proposal)
         self.assertEqual(form.fields["maintenance_interval_months"].initial, "6")
-        self.assertEqual(
-            form.fields["maintenance_due_date"].initial,
-            maintenance_due_date(timezone.localdate(), 6),
-        )
+        self.assertIsNone(form.fields["maintenance_due_date"].initial)
 
     def test_warranty_flow_creates_one_schedule_for_created_service(self):
         self.client.force_login(self.user)
@@ -258,3 +255,86 @@ class MaintenanceScheduleTests(TestCase):
                 source_service_record=record,
                 due_date=timezone.localdate() + timedelta(days=30),
             )
+
+    def test_warranty_defaults_without_javascript_follow_submitted_choices(self):
+        template = ProposalTemplate.objects.create(
+            name="Retorno", slug="retorno-test", defaults={"maintenance_interval_months": 6},
+        )
+        self.company.proposal_template = template
+        self.company.save()
+        initial_form = WarrantyServiceForm(company=self.company, proposal=self.proposal)
+        payload = {
+            name: initial_form[name].value() or ""
+            for name in initial_form.fields
+        }
+        payload.update(asset_name="Ativo", service_date="2028-08-31")
+        form = WarrantyServiceForm(payload, company=self.company, proposal=self.proposal)
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data["maintenance_due_date"], date(2029, 2, 28))
+        payload["maintenance_interval_months"] = ""
+        form = WarrantyServiceForm(payload, company=self.company, proposal=self.proposal)
+        self.assertTrue(form.is_valid(), form.errors)
+        record = form.save()
+        self.assertFalse(MaintenanceSchedule.objects.filter(asset=record.asset).exists())
+
+    def test_new_service_completes_only_due_schedules_for_its_asset(self):
+        asset = Asset.objects.create(company=self.company, customer=self.customer, name="A")
+        other = Asset.objects.create(company=self.company, customer=self.customer, name="B")
+        today = timezone.localdate()
+        due = MaintenanceSchedule.objects.create(asset=asset, due_date=today)
+        future = MaintenanceSchedule.objects.create(asset=asset, due_date=today + timedelta(days=1))
+        unrelated = MaintenanceSchedule.objects.create(asset=other, due_date=today)
+        self.client.force_login(self.user)
+        response = self.client.post(reverse("asset_service_create", args=[asset.pk]), {
+            "service_date": today.isoformat(), "title": "Revisão", "maintenance_interval_months": "3",
+        })
+        self.assertEqual(response.status_code, 302)
+        for obj in (due, future, unrelated):
+            obj.refresh_from_db()
+        self.assertEqual(due.status, MaintenanceSchedule.Status.COMPLETED)
+        self.assertEqual(future.status, MaintenanceSchedule.Status.PENDING)
+        self.assertEqual(unrelated.status, MaintenanceSchedule.Status.PENDING)
+        record = ServiceRecord.objects.get(asset=asset)
+        self.assertEqual(record.maintenance_schedule.due_date, maintenance_due_date(today, 3))
+
+    def test_service_and_schedule_changes_roll_back_together(self):
+        from unittest.mock import patch
+        asset = Asset.objects.create(company=self.company, customer=self.customer, name="A")
+        schedule = MaintenanceSchedule.objects.create(asset=asset, due_date=timezone.localdate())
+        self.client.force_login(self.user)
+        with patch("core.forms.MaintenanceSchedule.objects.create", side_effect=RuntimeError("test rollback")):
+            with self.assertRaises(RuntimeError):
+                self.client.post(reverse("asset_service_create", args=[asset.pk]), {
+                    "service_date": timezone.localdate().isoformat(), "title": "Revisão",
+                    "maintenance_interval_months": "6",
+                })
+        schedule.refresh_from_db()
+        self.assertEqual(schedule.status, MaintenanceSchedule.Status.PENDING)
+        self.assertIsNone(schedule.completed_at)
+        self.assertFalse(ServiceRecord.objects.filter(asset=asset).exists())
+
+    def test_maintenance_routes_require_login_post_csrf_and_company_scope(self):
+        from django.test import Client
+        asset = Asset.objects.create(company=self.company, customer=self.customer, name="Privado")
+        schedule = MaintenanceSchedule.objects.create(asset=asset, due_date=timezone.localdate())
+        actions = [reverse(name, args=[schedule.pk]) for name in (
+            "maintenance_contact_whatsapp", "maintenance_complete", "maintenance_cancel",
+        )]
+        for url in [reverse("maintenance_list"), *actions]:
+            self.assertEqual(self.client.get(url).status_code, 302)
+        self.client.force_login(self.user)
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self.user)
+        for url in actions:
+            self.assertEqual(self.client.get(url).status_code, 404)
+            self.assertEqual(csrf_client.post(url).status_code, 403)
+        other_user = User.objects.create_user("scope_owner")
+        CompanyProfile.objects.create(user=other_user, trade_name="Outra empresa")
+        self.client.force_login(other_user)
+        self.assertNotContains(self.client.get(reverse("maintenance_list")), "Privado")
+        self.assertEqual(self.client.get(reverse("dashboard")).context["maintenance_count"], 0)
+        for url in actions:
+            self.assertEqual(self.client.post(url).status_code, 404)
+        schedule.refresh_from_db()
+        self.assertEqual(schedule.status, MaintenanceSchedule.Status.PENDING)
+        self.assertEqual(schedule.contact_count, 0)
