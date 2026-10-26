@@ -12,7 +12,7 @@ from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.db import DatabaseError, connection, transaction
 from django.db.models import Count, Sum, Q
-from django.http import Http404, HttpResponse, HttpResponseRedirect, JsonResponse
+from django.http import FileResponse, Http404, HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_safe
@@ -49,6 +49,26 @@ def _company(user):
 
 def _digits(value):
     return re.sub(r"\D", "", value or "")
+
+
+@require_safe
+def public_company_logo(request, filename):
+    """Serve only current public company logos, never arbitrary MEDIA_ROOT files."""
+    from PIL import Image, UnidentifiedImageError
+
+    company = get_object_or_404(CompanyProfile, logo=f"logos/{filename}")
+    try:
+        with company.logo.open("rb") as logo:
+            with Image.open(logo) as image:
+                content_type = Image.MIME.get(image.format)
+        if not content_type or not content_type.startswith("image/"):
+            raise Http404
+        response = FileResponse(company.logo.open("rb"), content_type=content_type)
+    except (UnidentifiedImageError, OSError, ValueError):
+        raise Http404
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Cache-Control"] = "public, max-age=300"
+    return response
 
 
 def signup(request):

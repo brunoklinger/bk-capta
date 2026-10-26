@@ -84,7 +84,7 @@ A configuração foi verificada com variáveis de produção e uma URL PostgreSQ
 4. Execute `python manage.py collectstatic --noinput`. WhiteNoise serve os estáticos versionados/comprimidos; não serve uploads de usuários.
 5. Execute `python manage.py check` e `python manage.py check --deploy --fail-level ERROR` com as variáveis reais. Revise W005/W021 conforme a política de HTTPS do domínio; outros avisos devem ser resolvidos antes de publicar.
 6. Inicie `gunicorn bkcapta.wsgi:application --bind 0.0.0.0:8000` atrás de proxy HTTPS. Gunicorn é para o deploy Linux; use `runserver` somente localmente.
-7. Configure o proxy/servidor de mídia para servir `/media/` a partir do volume, sem execução de arquivos, listagem de diretório ou detecção permissiva de conteúdo. Logos são públicos. Teste upload, acesso ao arquivo e permanência após reiniciar/reimplantar.
+7. A aplicação serve somente as logos atualmente cadastradas em `/media/logos/<arquivo>`, com validação do formato da imagem e `nosniff`. Mantenha `MEDIA_ROOT` no volume persistente. Outros arquivos de mídia não são publicados. Teste upload, acesso ao arquivo e permanência após reiniciar/reimplantar.
 8. Configure a sonda de saúde em `/health/` com um Host presente em `ALLOWED_HOSTS`. A rota aceita GET/HEAD sem login e faz `SELECT 1`: responde `200 {"status":"ok"}` ou `503 {"status":"unavailable"}`, sem dados da conexão. Apenas essa rota é dispensada do redirecionamento HTTPS para sondas internas; mantenha validação de Host.
 9. Confirme cadastro/login, criação de cliente/proposta, acesso público, decisão e dashboard sobre HTTPS. Teste a proposta com e sem logo.
 10. Revise `git status` e os arquivos rastreados: apenas `.env.example` e `.env.production.example` podem entrar no Git; banco, `.env`, logos reais e senhas ficam fora.
@@ -93,7 +93,7 @@ A configuração foi verificada com variáveis de produção e uma URL PostgreSQ
 
 O formulário mantém a validação de imagem do Django/Pillow e rejeita logos acima de 2 MB. Configure também o limite do corpo da requisição no proxy considerando o overhead do formulário multipart. PNG/JPEG são adequados; arquivos que não sejam imagens válidas são rejeitados. Sem logo ou após limpar o campo, o link público continua funcionando com o monograma.
 
-Localmente, Django serve `/media/` com DEBUG ligado. Em produção, o servidor de mídia deve servir o volume separadamente; WhiteNoise é somente para estáticos. Ao substituir ou limpar uma imagem, Django não apaga automaticamente o arquivo anterior: considere a retenção desses arquivos no backup e na manutenção do volume, sem adicionar integrações de armazenamento neste MVP.
+Localmente, Django serve `/media/` com DEBUG ligado. Em produção, a rota pública restrita de logos lê as imagens cadastradas do volume persistente; WhiteNoise continua sendo somente para estáticos. Ao substituir ou limpar uma imagem, Django não apaga automaticamente o arquivo anterior: considere a retenção desses arquivos no backup e na manutenção do volume, sem adicionar integrações de armazenamento neste MVP.
 
 Para as regras de domínio e o escopo inicial, veja `CODEX_BRIEF.md` e `ROADMAP_48H.md`.
 
