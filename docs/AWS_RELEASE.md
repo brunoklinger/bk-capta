@@ -181,8 +181,9 @@ Resultados observados:
 Referências do ensaio: prefixo `bkcapta/20261108T220804Z.px33U0DG`, diretório privado
 `/opt/bkcapta-offsite-restore.dVCrikXF` e banco
 `bkcapta_offsite_restore_20261108220825`. O ensaio não substituiu o banco de produção.
-O código web continua no commit `3799e59c1feba7ba4ca3e2352d377e10e358f2a8`; as
-ferramentas de backup, no commit `e9af526bde323fa7475f4558c74335747c8fa0d3`.
+Durante esse ensaio, o código web estava no commit
+`3799e59c1feba7ba4ca3e2352d377e10e358f2a8`; as ferramentas de backup estão no
+commit `e9af526bde323fa7475f4558c74335747c8fa0d3`.
 
 Para configurar uma instalação nova, instalar AWS CLI pelo canal oficial, conferir bucket privado e
 associação, e copiar `deploy/backup-offsite.env.example` para `.env.backup` (root,
@@ -227,6 +228,13 @@ Decisão do responsável em 08/11/2026: R$ 39,90 por mês, cobrança pela Cakto 
 suporte pelo WhatsApp (38) 99891-8047 (`5538998918047`). O e-mail do aplicativo
 continua em branco. Ainda precisam ser definidas as condições de cancelamento e
 tratamento dos dados; não há teste grátis aprovado.
+
+Preço e WhatsApp publicados no host em `2026-11-08T23:18:11Z` (20h18 de São Paulo),
+release `c1ad08b9cf76aeb59983bbad1b19b431809f4e66`. Backup externo realizado antes da
+atualização. Os 118 testes passaram localmente, no CI (run 42534166252) e na imagem
+do servidor; `/var/log/bkcapta-commercial-release.log` confirmou
+`APPROVED_PRICE_AND_SUPPORT_VERIFIED` e `COMMERCIAL_RELEASE_OK`.
+O e-mail do aplicativo e o checkout permanecem vazios; timer de backup ativo.
 
 No painel Cakto autenticado foi iniciada a configuração de `BK Capta — Plano Mensal`,
 em BRL, assinatura de R$ 39,90, frequência mensal e renovação até o cancelamento.
