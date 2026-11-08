@@ -10,10 +10,10 @@ https://bkcapta.duckdns.org com HTTPS. Administrador criado pelo responsável;
 cliente/proposta/aceite/garantia/QR/manutenção validados com dados sintéticos.
 A atualização de primeiro acesso passou pelos 115 testes no CI e a validação no
 host terminou com `FINAL_VALIDATION_OK`; banco, mídia e UUIDs foram restaurados em
-ambiente separado. O timer de backup local está ativo. O bucket externo de US$ 1/mês
-foi autorizado, criado e associado exclusivamente à instância `bk-capta`; a primeira
-cópia e restauração externas ainda não foram confirmadas. Condições comerciais
-continuam pendentes; este estado não representa liberação de vendas.
+ambiente separado. O backup diário local e externo está ativo. O bucket de US$ 1/mês
+foi autorizado, criado e associado exclusivamente à instância `bk-capta`; envio,
+download e restauração isolada foram confirmados em 08/11/2026 às 19h08 de São Paulo.
+Condições comerciais continuam pendentes; este estado não representa liberação de vendas.
 
 ## Destino e dados existentes
 
@@ -137,9 +137,10 @@ O timer executa diariamente às 03h de São Paulo (06h UTC), com até cinco minu
 variação. Só instale após testar o script no host. Confira `systemctl list-timers`
 e o resultado da primeira execução. Mantenha cópia criptografada fora do servidor
 em destino autorizado e defina retenção conforme volume; backup no mesmo disco não
-protege de perda da instância. O pacote não declara backup externo já configurado.
+protege de perda da instância. O envio externo é opcional no pacote e foi habilitado
+no host `bk-capta` conforme o registro abaixo.
 
-### Cópia externa autorizada; validação operacional pendente
+### Cópia externa ativa e recuperação validada
 
 Em 08/11/2026, após autorização expressa de custo e acesso, foi criado o bucket
 Lightsail `bkcapta-backups-brunoklinger-20261108`, em `us-east-1`, no plano de
@@ -149,15 +150,39 @@ Não foram criadas chaves permanentes, associações com Klinger AI, acesso entr
 contas ou distribuição pública. O custo base aprovado da infraestrutura passa
 a US$ 8/mês, antes de impostos e excedentes.
 
-O comando de instalação/configuração foi enviado ao terminal, mas a conexão do
-navegador falhou antes de permitir confirmar sua execução. Não repetir o comando
-de instalação sem primeiro conferir processos e `/var/log/bkcapta-offsite-setup.log`.
-A última leitura anterior ao envio indicava AWS CLI e `.env.backup` ausentes;
-o estado posterior ainda não foi observado. A criação do bucket não comprova
-envio nem recuperação. A retomada deve confirmar CLI, configuração, envio real,
-negação de acesso anônimo, restauração isolada e execução do serviço agendado.
+Validação concluída em `2026-11-08T22:08:38Z` (19h08 de São Paulo), registrada em
+`/var/log/bkcapta-offsite-setup.log`. A dependência `unzip` foi instalada pelo
+repositório Ubuntu; AWS CLI 2.39.6 foi instalada pelo instalador oficial, que
+confirmou a assinatura GPG do pacote. `.env.backup` foi criada com permissão 0600.
+O acesso usa a identidade temporária da associação do Lightsail, cujo ARN inclui
+o nome deste bucket e a instância; a identidade STS observada pertence a uma conta
+técnica diferente da conta exibida no console. Não comparar cegamente esses IDs
+nem criar novas chaves para contornar essa diferença. Conferir no console o bucket,
+a conta, o modo privado e a associação exata, além do acesso ao destino esperado.
 
-Para configurar, instalar AWS CLI pelo canal oficial, conferir bucket privado e
+Resultados observados:
+
+- Banco, mídia, configuração e manifesto enviados com SSE-S3/AES256, baixados e
+  conferidos contra os hashes locais. A criptografia foi confirmada por objeto.
+- Requisições anônimas aos quatro arquivos de backup retornaram HTTP 403.
+- Restauração do dump em banco separado, com contagens de sete tabelas e UUIDs
+  públicos de proposta, equipamento e certificado iguais aos dados de origem.
+- Arquivos de configuração/segredos restaurados e comparados byte a byte sem
+  expor valores. Arquivo sintético de mídia recuperado e comparado; a cópia de
+  teste foi removida somente da mídia de produção após a verificação.
+- `OFFSITE_DATABASE_MEDIA_CONFIGURATION_AND_TOKENS_RESTORE_OK`,
+  `SCHEDULED_BACKUP_SERVICE_VERIFIED` e `OFFSITE_READY` presentes no log.
+- A execução manual do serviço usado pelo timer terminou com `Result=success`;
+  o timer segue ativo para aproximadamente 03h de São Paulo. `/health/` retornou
+  `{"status":"ok"}` após o ensaio.
+
+Referências do ensaio: prefixo `bkcapta/20261108T220804Z.px33U0DG`, diretório privado
+`/opt/bkcapta-offsite-restore.dVCrikXF` e banco
+`bkcapta_offsite_restore_20261108220825`. O ensaio não substituiu o banco de produção.
+O código web continua no commit `3799e59c1feba7ba4ca3e2352d377e10e358f2a8`; as
+ferramentas de backup, no commit `e9af526bde323fa7475f4558c74335747c8fa0d3`.
+
+Para configurar uma instalação nova, instalar AWS CLI pelo canal oficial, conferir bucket privado e
 associação, e copiar `deploy/backup-offsite.env.example` para `.env.backup` (root,
 0600), preenchendo o bucket aprovado. Testar `bash deploy/upload-backup.sh CAMINHO`
 com um backup completo. A presença de `.env.backup` integra o envio ao timer já
