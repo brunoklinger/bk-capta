@@ -138,3 +138,32 @@ class CommercialAccessTests(TestCase):
 
     def test_non_staff_cannot_activate_through_admin(self):
         self.assertEqual(self.client.get(reverse("admin:core_companyprofile_change", args=[self.company.pk])).status_code, 302)
+
+    @override_settings(BKCAPTA_CAKTO_CHECKOUT_URL="", BKCAPTA_SUPPORT_WHATSAPP="5538998918047")
+    def test_unconfigured_checkout_keeps_support_available_without_payment_button(self):
+        self.company.access_status = CompanyProfile.AccessStatus.PENDING
+        self.company.save()
+        response = self.client.get(reverse("account_status"))
+        self.assertContains(response, "R$ 39,90/mês")
+        self.assertContains(response, "https://wa.me/5538998918047?")
+        self.assertContains(response, "(38) 99891-8047")
+        self.assertNotContains(response, "Assinar por")
+
+    @override_settings(BKCAPTA_CAKTO_CHECKOUT_URL="https://pay.cakto.com.br/test-offer")
+    def test_checkout_is_only_offered_to_pending_account_and_never_activates_it(self):
+        self.assertNotContains(self.client.get(reverse("account_status")), "test-offer")
+        self.company.access_status = CompanyProfile.AccessStatus.PENDING
+        self.company.save()
+        response = self.client.get(reverse("account_status") + "?status=paid&purchase_approved=true")
+        self.assertContains(response, 'href="https://pay.cakto.com.br/test-offer"')
+        self.assertContains(response, "Se você já pagou")
+        self.company.refresh_from_db()
+        self.assertEqual(self.company.access_status, CompanyProfile.AccessStatus.PENDING)
+        self.assertRedirects(self.client.get(reverse("dashboard")), reverse("account_status"))
+
+    @override_settings(BKCAPTA_CAKTO_CHECKOUT_URL="https://pay.cakto.com.br/test-offer")
+    def test_anonymous_signup_explains_plan_without_skipping_account_creation(self):
+        response = Client().get(reverse("signup"))
+        self.assertContains(response, "R$ 39,90/mês")
+        self.assertContains(response, "garantias com QR Code")
+        self.assertNotContains(response, "test-offer")

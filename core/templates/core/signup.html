@@ -5,6 +5,8 @@
   <div class="auth-card">
     <div class="eyebrow">{% if requires_approval %}SOLICITE SEU ACESSO{% else %}COMECE AGORA{% endif %}</div>
     <h1>Crie sua conta BK Capta</h1>
+    <p><strong>Plano mensal: R$ {{ monthly_price|floatformat:2 }}/mês</strong></p>
+    <p>Propostas interativas, clientes, garantias com QR Code e acompanhamento de manutenções, para uma empresa e um responsável.</p>
     {% if requires_approval %}
     <p>Cadastre sua empresa para contratar o BK Capta. A equipe confirma as condições e ativa seu acesso. O cadastro não realiza nenhuma cobrança.</p>
     {% else %}
@@ -16,6 +18,7 @@
       <button class="btn primary wide" type="submit">{% if requires_approval %}Solicitar acesso{% else %}Criar conta{% endif %}</button>
     </form>
     <p class="muted center">Já tem conta? <a href="{% url 'login' %}">Entrar</a></p>
+    {% include 'core/includes/support.html' %}
   </div>
 </div>
 {% endblock %}

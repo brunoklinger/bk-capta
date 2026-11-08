@@ -16,6 +16,13 @@
     {% if company.access_expired %}<p>O período de acesso terminou em {{ company.access_until|date:"d/m/Y" }}.</p>{% endif %}
     <p>Seus registros não foram apagados. Entre em contato com a equipe para verificar a renovação ou reativação.</p>
   {% endif %}
+  <p><strong>Plano mensal: R$ {{ monthly_price|floatformat:2 }}/mês</strong></p>
+  {% if company.access_status == 'PENDING' and cakto_checkout_url %}
+    <p>O pagamento da assinatura é realizado pela Cakto. Use no checkout o mesmo e-mail do seu cadastro. Após a confirmação do pagamento, a equipe libera o acesso.</p>
+    <a class="btn primary wide" href="{{ cakto_checkout_url }}" target="_blank" rel="noopener noreferrer">Assinar por R$ {{ monthly_price|floatformat:2 }}/mês</a>
+    <p class="small">Se você já pagou, fale com o suporte antes de iniciar outra assinatura.</p>
+  {% endif %}
+  {% include 'core/includes/support.html' %}
   {% if support_email %}<p><a href="mailto:{{ support_email }}">Falar com a equipe: {{ support_email }}</a></p>{% endif %}
   <p><a href="{% url 'getting_started' %}">Conhecer os primeiros passos</a></p>
 </section></div>

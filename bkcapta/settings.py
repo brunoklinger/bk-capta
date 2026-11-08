@@ -1,5 +1,7 @@
 from pathlib import Path
+from decimal import Decimal, InvalidOperation
 import os
+import re
 from urllib.parse import urlsplit
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
@@ -72,6 +74,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "core.commercial.commercial_context",
             ],
         },
     },
@@ -123,6 +126,23 @@ BKCAPTA_REQUIRE_APPROVAL = os.getenv(
     "BKCAPTA_REQUIRE_APPROVAL", "False" if DEBUG else "True"
 ).lower() == "true"
 BKCAPTA_SUPPORT_EMAIL = os.getenv("BKCAPTA_SUPPORT_EMAIL", "").strip()
+BKCAPTA_SUPPORT_WHATSAPP = os.getenv("BKCAPTA_SUPPORT_WHATSAPP", "5538998918047").strip()
+if BKCAPTA_SUPPORT_WHATSAPP and not re.fullmatch(r"55\d{11}", BKCAPTA_SUPPORT_WHATSAPP):
+    raise ImproperlyConfigured("BKCAPTA_SUPPORT_WHATSAPP must contain 55, DDD and nine digits.")
+try:
+    BKCAPTA_MONTHLY_PRICE = Decimal(os.getenv("BKCAPTA_MONTHLY_PRICE", "39.90"))
+    if (not BKCAPTA_MONTHLY_PRICE.is_finite() or BKCAPTA_MONTHLY_PRICE <= 0
+            or BKCAPTA_MONTHLY_PRICE.as_tuple().exponent < -2):
+        raise ValueError
+except (InvalidOperation, ValueError):
+    raise ImproperlyConfigured("BKCAPTA_MONTHLY_PRICE must be a positive BRL amount with at most two decimals.")
+BKCAPTA_CAKTO_CHECKOUT_URL = os.getenv("BKCAPTA_CAKTO_CHECKOUT_URL", "").strip()
+if BKCAPTA_CAKTO_CHECKOUT_URL:
+    checkout = urlsplit(BKCAPTA_CAKTO_CHECKOUT_URL)
+    if (checkout.scheme != "https" or checkout.netloc != "pay.cakto.com.br"
+            or not re.fullmatch(r"/[A-Za-z0-9_-]+/?", checkout.path)
+            or checkout.query or checkout.fragment):
+        raise ImproperlyConfigured("Configure the exact HTTPS pay.cakto.com.br offer URL, without tracking parameters.")
 
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 

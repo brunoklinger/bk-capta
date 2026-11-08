@@ -13,7 +13,9 @@ host terminou com `FINAL_VALIDATION_OK`; banco, mídia e UUIDs foram restaurados
 ambiente separado. O backup diário local e externo está ativo. O bucket de US$ 1/mês
 foi autorizado, criado e associado exclusivamente à instância `bk-capta`; envio,
 download e restauração isolada foram confirmados em 08/11/2026 às 19h08 de São Paulo.
-Condições comerciais continuam pendentes; este estado não representa liberação de vendas.
+Mensalidade de R$ 39,90 e suporte pelo WhatsApp (38) 99891-8047 foram definidos.
+A conclusão do checkout Cakto e as condições de cancelamento continuam pendentes;
+este estado não representa liberação de vendas.
 
 ## Destino e dados existentes
 
@@ -221,9 +223,26 @@ Escopo: uma empresa e um responsável por conta; propostas interativas; visualiz
 e aceite/recusa; garantias/certificados; QR; manutenções; contato manual pelo WhatsApp.
 Não inclui gateway, cobrança automática, IA, WhatsApp automático, PMOC ou gestão de equipes.
 
-Preço e condições ainda não foram aprovados. Feche uma proposta comercial por cliente
-antes da ativação, com valor, período, forma de pagamento, suporte, cancelamento e
-tratamento dos dados. Não anuncie um preço ou teste grátis como já definido.
+Decisão do responsável em 08/11/2026: R$ 39,90 por mês, cobrança pela Cakto e
+suporte pelo WhatsApp (38) 99891-8047 (`5538998918047`). O e-mail do aplicativo
+continua em branco. Ainda precisam ser definidas as condições de cancelamento e
+tratamento dos dados; não há teste grátis aprovado.
+
+No painel Cakto autenticado foi iniciada a configuração de `BK Capta — Plano Mensal`,
+em BRL, assinatura de R$ 39,90, frequência mensal e renovação até o cancelamento.
+A etapa final exige e-mail de suporte; o campo em branco foi rejeitado pelo formulário.
+Não foi concluído o produto nem obtido um checkout validado. A opção de link de
+pagamento exige declaração de entrega imediata, que não foi aceita porque a ativação
+ainda é manual. Não anunciar liberação automática nem concluir essa declaração antes
+de resolver a entrega do acesso. A integração de notificações de pagamento não existe.
+
+O cadastro, Minha conta e Guia exibem o valor definido; login/cadastro/Guia/Minha conta
+oferecem o WhatsApp. `BKCAPTA_CAKTO_CHECKOUT_URL` fica vazio até validar a oferta real
+de BK Capta na plataforma. Quando configurado, o link HTTPS de `pay.cakto.com.br`
+aparece somente para contas pendentes. Orienta usar o mesmo e-mail e falar com suporte
+se já houve pagamento, para evitar outra assinatura. Retornos de checkout e parâmetros
+de URL nunca ativam contas. Contas ativas ou suspensas são atendidas pela equipe para
+renovação, evitando encaminhar uma assinatura existente para uma nova cobrança.
 
 Rotina do operador: verificar cadastros pendentes diariamente; combinar condições;
 confirmar pagamento pelo canal acordado; ativar em `/admin/` e preencher `Acesso até`
@@ -232,8 +251,9 @@ A ativação e alteração de vencimento ficam restritas ao administrador. A edi
 empresa pelo cliente não aceita esses campos. O histórico de mudanças do admin serve
 de registro operacional. Dados não são apagados quando o acesso vence.
 
-O responsável optou por deixar o suporte sem e-mail nesta etapa. O pacote não
-envia e-mails. Recuperação de senha neste piloto é assistida: verificar a identidade
+O responsável optou por deixar o aplicativo sem e-mail nesta etapa. O pacote não
+envia e-mails; os avisos transacionais da Cakto são gerenciados por ela. Recuperação
+de senha neste piloto é assistida: verificar a identidade
 do responsável por canal já cadastrado antes de qualquer redefinição no painel privado.
 
 ## Critério de liberação

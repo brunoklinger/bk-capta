@@ -16,6 +16,9 @@
   <p>Uma proposta aceita registra a decisão do cliente; o sistema não verifica pagamento. Abrir o WhatsApp não comprova o envio nem a leitura da mensagem. As manutenções são acompanhadas pela equipe, sem disparos automáticos.</p>
   <h2>Links públicos e privacidade</h2>
   <p>Quem recebe o link de uma proposta pode abrir seu conteúdo. Compartilhe-o somente com o destinatário. O QR e o certificado dão acesso ao histórico técnico público; evite colocar dados pessoais em descrições e observações públicas.</p>
+  <h2>Assinatura e suporte</h2>
+  <p>Plano mensal: R$ {{ monthly_price|floatformat:2 }}/mês. A ativação e a renovação do acesso são confirmadas pela equipe após a conferência do pagamento. Para dúvidas sobre sua assinatura ou para solicitar cancelamento, fale com o suporte.</p>
+  {% include 'core/includes/support.html' %}
   {% if support_email %}<p>Suporte: <a href="mailto:{{ support_email }}">{{ support_email }}</a>.</p>{% endif %}
 </section>
 {% endblock %}
