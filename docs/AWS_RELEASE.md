@@ -2,8 +2,11 @@
 
 Estado em 08/11/2026: instância exclusiva `bk-capta` criada no Lightsail, Virginia,
 Ubuntu 24.04, 1 GB RAM, 2 vCPUs e 40 GB, plano autorizado de US$ 7/mês antes de
-impostos e extras. Publicação, dados de produção, HTTPS e restauração ainda
-dependem das informações do responsável e validação no destino.
+impostos e extras. O responsável confirmou que nunca utilizou o sistema com
+clientes reais: a publicação seguirá com base nova, sem importar registros de
+teste e sem apagar os volumes antigos. Por sua orientação, o contato de suporte
+ficará em branco por enquanto. Publicação e HTTPS dependem do endereço definitivo
+ou temporário e da validação no destino.
 Este documento não certifica que o serviço esteja no ar.
 
 ## Destino e dados existentes
@@ -30,8 +33,9 @@ expirado. O último código publicado foi `387fc4b`. Os volumes do PostgreSQL e 
 logos continuavam cadastrados, porém sem serviço ativo. Não há backup do BK Capta
 identificado nos arquivos consultados. Código no GitHub não contém esses dados.
 
-Antes de abrir o sistema para clientes, recupere um dump do PostgreSQL e o diretório
-de mídia, ou obtenha decisão expressa do responsável para iniciar uma base nova.
+Nesta implantação, inicie uma base nova conforme a decisão acima. Se futuramente
+forem necessários os registros antigos, recupere um dump do PostgreSQL e a mídia
+para análise em ambiente separado antes de decidir como incorporá-los.
 Não apague os volumes antigos nem considere uma base vazia uma migração concluída.
 Para manter links de propostas, certificados e QR existentes, preserve os UUIDs do
 banco e disponibilize o domínio original ou um redirecionamento controlado. Uma
@@ -46,14 +50,19 @@ redirecionar. Tokens UUID preservados sozinhos não corrigem etiquetas com host 
    somente HTTP/HTTPS públicos. PostgreSQL e aplicação não publicam portas externas.
 4. Colocar o código privado em `/opt/bkcapta` por acesso GitHub já autorizado ou pacote
    de release. Não colocar credenciais no repositório, na linha de comando ou nos logs.
-5. Executar no host, substituindo domínio e suporte pelos dados aprovados:
+5. Executar no host, substituindo o domínio pelo endereço aprovado:
 
 ```bash
 cd /opt/bkcapta
-python3 deploy/prepare.py --domain capta.SEUDOMINIO.com --support-email suporte@SEUDOMINIO.com
+python3 deploy/prepare.py --domain capta.SEUDOMINIO.com
 docker compose --env-file .env.aws -f compose.aws.yml config --quiet
 docker compose --env-file .env.aws -f compose.aws.yml build
 ```
+
+O e-mail de suporte é opcional: omita `--support-email` para manter o contato em
+branco. Quando um endereço real for aprovado, configure `BKCAPTA_SUPPORT_EMAIL`
+em `.env.aws` e recrie somente o serviço web; não execute o preparador novamente.
+Os links de e-mail não são exibidos quando o campo está vazio.
 
 O domínio do exemplo deve ser substituído por letras minúsculas. O preparador cria
 segredos aleatórios em pasta privada e recusa sobrescrever configuração existente.
@@ -152,12 +161,12 @@ A ativação e alteração de vencimento ficam restritas ao administrador. A edi
 empresa pelo cliente não aceita esses campos. O histórico de mudanças do admin serve
 de registro operacional. Dados não são apagados quando o acesso vence.
 
-Confirmar o e-mail real de suporte e configurá-lo antes de publicar. O pacote não
+O responsável optou por deixar o suporte sem e-mail nesta etapa. O pacote não
 envia e-mails. Recuperação de senha neste piloto é assistida: verificar a identidade
 do responsável por canal já cadastrado antes de qualquer redefinição no painel privado.
 
 ## Critério de liberação
 
 Liberar somente após aplicação e banco ativos na AWS, dados conferidos, HTTPS,
-fluxo real aprovado, restauração testada, suporte configurado e condições comerciais
+fluxo real aprovado, restauração testada, atendimento definido e condições comerciais
 definidas. Testes locais ou um servidor apenas criado não significam liberação.
