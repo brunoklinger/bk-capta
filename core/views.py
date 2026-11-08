@@ -108,6 +108,8 @@ def signup(request):
 @require_safe
 def account_status(request):
     company = _company(request.user)
+    if company is None:
+        return redirect("company_settings")
     return render(request, "core/account_status.html", {
         "company": company, "support_email": settings.BKCAPTA_SUPPORT_EMAIL,
     })
@@ -163,7 +165,7 @@ def dashboard(request):
     return render(request, "core/dashboard.html", context)
 
 
-@company_access_required
+@company_access_required(allow_setup=True)
 def company_settings(request):
     company = _company(request.user)
     if not company:

@@ -8,6 +8,35 @@ from django.utils import timezone
 from .models import CompanyProfile, Customer, Proposal, ProposalItem
 
 
+class InitialCompanySetupTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_superuser("new-admin", email="")
+        self.client.force_login(self.user)
+
+    def test_private_pages_guide_new_admin_to_setup(self):
+        for name in ("dashboard", "customer_list", "proposal_list", "asset_list",
+                     "maintenance_list", "account_status"):
+            with self.subTest(name=name):
+                self.assertRedirects(self.client.get(reverse(name)), reverse("company_settings"))
+        self.assertEqual(CompanyProfile.objects.count(), 0)
+
+    def test_private_post_before_setup_does_not_write(self):
+        response = self.client.post(reverse("customer_create"), {
+            "name": "Premature client", "phone": "00000000000",
+        })
+        self.assertRedirects(response, reverse("company_settings"))
+        self.assertEqual(Customer.objects.count(), 0)
+
+    def test_initial_setup_without_email_unlocks_private_pages(self):
+        response = self.client.post(reverse("company_settings"), {
+            "trade_name": "New Company", "primary_color": "#071A3A", "secondary_color": "#00D4FF",
+        })
+        self.assertRedirects(response, reverse("dashboard"))
+        company = CompanyProfile.objects.get(user=self.user)
+        self.assertEqual(company.email, "")
+        self.assertEqual(self.client.get(reverse("customer_list")).status_code, 200)
+
+
 class CommercialAccessTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user("pilot", password="test-only-Commercial-910!")
