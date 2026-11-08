@@ -3,6 +3,8 @@ services:
   db:
     image: postgres:18-bookworm
     restart: unless-stopped
+    # Initial budget for the dedicated 1 GB host; validate with the real workload.
+    command: ["postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=20", "-c", "work_mem=2MB", "-c", "maintenance_work_mem=32MB"]
     environment:
       POSTGRES_DB: bkcapta
       POSTGRES_USER: bkcapta

@@ -1,7 +1,9 @@
 # BK Capta — publicação e operação do piloto na AWS
 
-Estado em 08/11/2026: código preparado para AWS; publicação, dados de produção,
-HTTPS e restauração ainda dependem de acesso à conta e validação no destino.
+Estado em 08/11/2026: instância exclusiva `bk-capta` criada no Lightsail, Virginia,
+Ubuntu 24.04, 1 GB RAM, 2 vCPUs e 40 GB, plano autorizado de US$ 7/mês antes de
+impostos e extras. Publicação, dados de produção, HTTPS e restauração ainda
+dependem das informações do responsável e validação no destino.
 Este documento não certifica que o serviço esteja no ar.
 
 ## Destino e dados existentes
@@ -11,6 +13,17 @@ portas 80/443 livres e domínio próprio apontando ao IP fixo do host. Pode ser
 Lightsail ou EC2. A escolha do servidor e custo deve ser confirmada antes de criar
 recursos. Não instale este proxy em um host que já usa Nginx/Caddy nas mesmas portas.
 Não modifique os serviços KLINGER AI ou KAP Gestão para acomodar este aplicativo.
+
+### Configuração inicial de 1 GB
+
+Gunicorn inicia com um processo e duas threads; `WEB_WORKERS` e `WEB_THREADS`
+podem ser definidos em `.env.aws` após medir a capacidade. O PostgreSQL inicia com
+64 MB de shared buffers, 20 conexões, 2 MB de work_mem e 32 MB de maintenance_work_mem.
+Esses ajustes reduzem o consumo inicial, mas não garantem um número de clientes.
+Antes de liberar vendas, medir memória, swap, latência e erros com propostas, QR,
+logos e backup concorrente. Verificar ausência de OOM/reinícios e observar créditos
+de CPU. Se houver falta de memória ou lentidão persistente, revisar a configuração
+e propor aumento de capacidade ao responsável antes de contratar outro plano.
 
 No Railway, o projeto `30ee9295-1c76-4070-9869-1501fba92792` teve o teste gratuito
 expirado. O último código publicado foi `387fc4b`. Os volumes do PostgreSQL e das
