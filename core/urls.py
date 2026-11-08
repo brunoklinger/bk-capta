@@ -5,6 +5,8 @@ urlpatterns = [
     path("health/", views.health, name="health"),
     path("", views.dashboard, name="dashboard"),
     path("cadastro/", views.signup, name="signup"),
+    path("minha-conta/", views.account_status, name="account_status"),
+    path("primeiros-passos/", views.getting_started, name="getting_started"),
     path("empresa/", views.company_settings, name="company_settings"),
 
     path("clientes/", views.customer_list, name="customer_list"),

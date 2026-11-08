@@ -1,0 +1,150 @@
+# BK Capta — publicação e operação do piloto na AWS
+
+Estado em 08/11/2026: código preparado para AWS; publicação, dados de produção,
+HTTPS e restauração ainda dependem de acesso à conta e validação no destino.
+Este documento não certifica que o serviço esteja no ar.
+
+## Destino e dados existentes
+
+O pacote `compose.aws.yml` é para um host Linux com Docker Engine e Compose v2,
+portas 80/443 livres e domínio próprio apontando ao IP fixo do host. Pode ser
+Lightsail ou EC2. A escolha do servidor e custo deve ser confirmada antes de criar
+recursos. Não instale este proxy em um host que já usa Nginx/Caddy nas mesmas portas.
+Não modifique os serviços KLINGER AI ou KAP Gestão para acomodar este aplicativo.
+
+No Railway, o projeto `30ee9295-1c76-4070-9869-1501fba92792` teve o teste gratuito
+expirado. O último código publicado foi `387fc4b`. Os volumes do PostgreSQL e das
+logos continuavam cadastrados, porém sem serviço ativo. Não há backup do BK Capta
+identificado nos arquivos consultados. Código no GitHub não contém esses dados.
+
+Antes de abrir o sistema para clientes, recupere um dump do PostgreSQL e o diretório
+de mídia, ou obtenha decisão expressa do responsável para iniciar uma base nova.
+Não apague os volumes antigos nem considere uma base vazia uma migração concluída.
+Para manter links de propostas, certificados e QR existentes, preserve os UUIDs do
+banco e disponibilize o domínio original ou um redirecionamento controlado. Uma
+mudança de domínio exige reemissão das etiquetas quando o domínio antigo não puder
+redirecionar. Tokens UUID preservados sozinhos não corrigem etiquetas com host antigo.
+
+## Preparação de uma instalação nova
+
+1. Entrar na conta AWS correta, conferir instâncias existentes, capacidade e custo.
+2. Usar um host dedicado ou preparar um proxy separado após revisar a infraestrutura.
+3. Instalar Docker e Compose pelo repositório oficial Docker. SSH restrito ao operador;
+   somente HTTP/HTTPS públicos. PostgreSQL e aplicação não publicam portas externas.
+4. Colocar o código privado em `/opt/bkcapta` por acesso GitHub já autorizado ou pacote
+   de release. Não colocar credenciais no repositório, na linha de comando ou nos logs.
+5. Executar no host, substituindo domínio e suporte pelos dados aprovados:
+
+```bash
+cd /opt/bkcapta
+python3 deploy/prepare.py --domain capta.SEUDOMINIO.com --support-email suporte@SEUDOMINIO.com
+docker compose --env-file .env.aws -f compose.aws.yml config --quiet
+docker compose --env-file .env.aws -f compose.aws.yml build
+```
+
+O domínio do exemplo deve ser substituído por letras minúsculas. O preparador cria
+segredos aleatórios em pasta privada e recusa sobrescrever configuração existente.
+Não execute novamente para atualizar a aplicação. Proteja `.env.aws` e
+`.deploy-secrets` no backup do servidor; eles não devem ser enviados ao cliente.
+
+### Banco e importação
+
+Inicie primeiro somente o banco:
+
+```bash
+docker compose --env-file .env.aws -f compose.aws.yml up -d db
+```
+
+Se houver dados antigos, restaure um dump PostgreSQL em um banco vazio no destino
+ANTES de iniciar o web, usando `pg_restore --no-owner --no-privileges --exit-on-error`.
+Primeiro ensaie em um banco separado e confira usuários, empresas, clientes,
+propostas, serviços, manutenções e UUIDs. A imagem PostgreSQL 18 foi escolhida para
+compatibilidade com a versão que constava no Railway. Confirme a versão do dump.
+Copie a mídia preservando caminhos `logos/...`, permissões do usuário 10001 e hashes.
+Não use `--clean` contra um banco que já tenha recebido trabalho novo.
+
+Somente depois da decisão sobre os dados:
+
+```bash
+docker compose --env-file .env.aws -f compose.aws.yml up -d
+docker compose --env-file .env.aws -f compose.aws.yml ps
+```
+
+O web verifica configuração, aplica migrations aditivas e coleta estáticos antes de
+iniciar Gunicorn. O proxy emite HTTPS com DNS válido e portas 80/443 acessíveis.
+A migration 0008 mantém contas existentes ativas, sem apagar registros. Novos
+cadastros aguardam aprovação. Revise o acesso das contas importadas antes de abrir vendas.
+
+## Validação obrigatória no ambiente publicado
+
+- `/health/` retorna 200 e `{"status":"ok"}` (inclui consulta ao banco).
+- HTTPS válido, página de login, cadastro e estáticos acessíveis em desktop e celular.
+- Novo cadastro fica pendente e não consegue criar dados por URLs/POSTs diretos.
+- Operador ativa a conta em `/admin/`, define vencimento e registra as condições acordadas.
+- Empresa, logo, cliente, proposta, total, envio manual, visualização e aceite/recusa.
+- Garantia, QR, impressão, histórico público e próxima manutenção.
+- Segunda conta não acessa dados da primeira.
+- Reinício do aplicativo preserva banco e logos; nenhum teste usa dados de clientes reais.
+- Vencimento bloqueia o painel sem apagar dados; reativação funciona na mesma sessão.
+
+Crie o administrador com `docker compose --env-file .env.aws -f compose.aws.yml
+exec web python manage.py createsuperuser` no terminal privado. Não envie a senha no chat.
+
+## Backup e recuperação
+
+`bash deploy/backup.sh` cria dump consistente e cópia das logos em `.backups/` com
+permissão privada, índice do dump validado, arquivo tar listado e checksums. Não faz
+rotação nem remove backups. Execute com o aplicativo disponível. Para uma migração
+final com uploads ativos, pause novas escritas antes de capturar banco e mídia juntos.
+
+```bash
+sudo install -m 0644 deploy/bkcapta-backup.service /etc/systemd/system/
+sudo install -m 0644 deploy/bkcapta-backup.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now bkcapta-backup.timer
+```
+
+O timer executa diariamente às 03h de São Paulo (06h UTC), com até cinco minutos de
+variação. Só instale após testar o script no host. Confira `systemctl list-timers`
+e o resultado da primeira execução. Mantenha cópia criptografada fora do servidor
+em destino autorizado e defina retenção conforme volume; backup no mesmo disco não
+protege de perda da instância. O pacote não declara backup externo já configurado.
+
+Antes de vender, teste uma restauração em ambiente isolado: confira SHA256, restaure
+o dump em banco novo, copie mídia em diretório separado, execute migrations/checks
+e compare contagens e hashes, incluindo uma proposta e um QR. Não restaure backup
+antigo por cima de produção com novos registros. Registre data e resultado do ensaio.
+
+## Atualização e retorno de versão
+
+Faça backup antes de atualizar. Preserve segredos e volumes. Compile e teste a nova
+imagem antes de trocar a aplicação. Se houver falha, retorne a imagem anterior sem
+reverter o banco automaticamente; migrations desta entrega só adicionam campos.
+Nunca execute `docker compose down -v`: isso removeria volumes de dados.
+
+## Contratação e suporte do piloto
+
+Escopo: uma empresa e um responsável por conta; propostas interativas; visualização
+e aceite/recusa; garantias/certificados; QR; manutenções; contato manual pelo WhatsApp.
+Não inclui gateway, cobrança automática, IA, WhatsApp automático, PMOC ou gestão de equipes.
+
+Preço e condições ainda não foram aprovados. Feche uma proposta comercial por cliente
+antes da ativação, com valor, período, forma de pagamento, suporte, cancelamento e
+tratamento dos dados. Não anuncie um preço ou teste grátis como já definido.
+
+Rotina do operador: verificar cadastros pendentes diariamente; combinar condições;
+confirmar pagamento pelo canal acordado; ativar em `/admin/` e preencher `Acesso até`
+(inclusive); orientar pelo Guia. Nunca interpretar aceite da proposta como pagamento.
+A ativação e alteração de vencimento ficam restritas ao administrador. A edição da
+empresa pelo cliente não aceita esses campos. O histórico de mudanças do admin serve
+de registro operacional. Dados não são apagados quando o acesso vence.
+
+Confirmar o e-mail real de suporte e configurá-lo antes de publicar. O pacote não
+envia e-mails. Recuperação de senha neste piloto é assistida: verificar a identidade
+do responsável por canal já cadastrado antes de qualquer redefinição no painel privado.
+
+## Critério de liberação
+
+Liberar somente após aplicação e banco ativos na AWS, dados conferidos, HTTPS,
+fluxo real aprovado, restauração testada, suporte configurado e condições comerciais
+definidas. Testes locais ou um servidor apenas criado não significam liberação.

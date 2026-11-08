@@ -70,6 +70,21 @@ class ProposalTemplate(models.Model):
 
 
 class CompanyProfile(models.Model):
+    class AccessStatus(models.TextChoices):
+        ACTIVE = "ACTIVE", "Ativo"
+        PENDING = "PENDING", "Aguardando ativação"
+        SUSPENDED = "SUSPENDED", "Suspenso"
+
+    access_status = models.CharField(
+        "Acesso comercial", max_length=12, choices=AccessStatus.choices,
+        default=AccessStatus.ACTIVE,
+        help_text="Contas existentes são preservadas. Novos cadastros de produção aguardam ativação.",
+    )
+    access_until = models.DateField(
+        "Acesso até", blank=True, null=True,
+        help_text="Último dia de acesso, inclusive. Em branco: sem vencimento automático.",
+    )
+    access_notes = models.TextField("Observações internas da contratação", blank=True)
     last_proposal_number = models.PositiveIntegerField(default=0, editable=False)
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="company")
     trade_name = models.CharField("Nome fantasia", max_length=160)
@@ -100,6 +115,14 @@ class CompanyProfile(models.Model):
         help_text="Opcional. Personaliza textos e valores padrão sem alterar o motor do sistema.",
     )
     created_at = models.DateTimeField(auto_now_add=True)
+
+    @property
+    def access_expired(self):
+        return bool(self.access_until and self.access_until < timezone.localdate())
+
+    @property
+    def has_active_access(self):
+        return self.access_status == self.AccessStatus.ACTIVE and not self.access_expired
 
     @property
     def proposal_labels(self):

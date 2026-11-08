@@ -20,6 +20,8 @@
         <a class="{% if 'asset' in request.resolver_match.url_name or 'warranty' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'asset_list' %}">Garantias</a>
         <a class="{% if 'maintenance' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'maintenance_list' %}">Manutenções</a>
         <a class="{% if 'company' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'company_settings' %}">Empresa</a>
+        <a href="{% url 'getting_started' %}">Guia</a>
+        <a href="{% url 'account_status' %}">Minha conta</a>
         <form method="post" action="{% url 'logout' %}" class="inline">
           {% csrf_token %}
           <button class="nav-button" type="submit">Sair</button>

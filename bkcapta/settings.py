@@ -10,7 +10,14 @@ load_dotenv(BASE_DIR / ".env")
 
 # Preserve the local override used in Bloco 1; set both flags False in production.
 DEBUG = os.getenv("BKCAPTA_DEBUG", os.getenv("DEBUG", "True")).lower() == "true"
-SECRET_KEY = os.getenv("SECRET_KEY", "")
+def private_setting(name):
+    value = os.getenv(name, "")
+    if not value and os.getenv(name + "_FILE"):
+        value = Path(os.environ[name + "_FILE"]).read_text().strip()
+    return value
+
+
+SECRET_KEY = private_setting("SECRET_KEY")
 if DEBUG:
     SECRET_KEY = SECRET_KEY or "dev-only-change-me"
 elif (len(SECRET_KEY) < 50 or len(set(SECRET_KEY)) < 5
@@ -72,7 +79,7 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "bkcapta.wsgi.application"
 
-database_url = os.getenv("DATABASE_URL", "")
+database_url = private_setting("DATABASE_URL")
 if not DEBUG and not database_url.startswith(("postgres://", "postgresql://")):
     raise ImproperlyConfigured("Set DATABASE_URL to a PostgreSQL database in production.")
 DATABASES = {
@@ -110,6 +117,12 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "dashboard"
 LOGOUT_REDIRECT_URL = "login"
+
+# A pilot is contracted and activated by the operator; there is no payment API.
+BKCAPTA_REQUIRE_APPROVAL = os.getenv(
+    "BKCAPTA_REQUIRE_APPROVAL", "False" if DEBUG else "True"
+).lower() == "true"
+BKCAPTA_SUPPORT_EMAIL = os.getenv("BKCAPTA_SUPPORT_EMAIL", "").strip()
 
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 

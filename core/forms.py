@@ -123,7 +123,11 @@ class CompanyProfileForm(forms.ModelForm):
 
     class Meta:
         model = CompanyProfile
-        exclude = ("user", "created_at", "last_proposal_number")
+        fields = (
+            "trade_name", "legal_name", "cnpj", "phone", "whatsapp", "email", "address",
+            "instagram", "website", "logo", "primary_color", "secondary_color",
+            "business_segment", "proposal_template",
+        )
         widgets = {
             "primary_color": forms.TextInput(attrs={"type": "color"}),
             "secondary_color": forms.TextInput(attrs={"type": "color"}),

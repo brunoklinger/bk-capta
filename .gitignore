@@ -20,3 +20,5 @@ staticfiles/
 .DS_Store
 runserver.*.log
 runserver.pid
+.deploy-secrets/
+.backups/

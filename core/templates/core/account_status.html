@@ -1,0 +1,22 @@
+{% extends "core/base.html" %}
+{% block title %}Minha conta — BK Capta{% endblock %}
+{% block content %}
+<div class="auth-wrap"><section class="auth-card">
+  <div class="eyebrow">MINHA CONTA</div>
+  {% if company.has_active_access %}
+    <h1>Seu acesso está ativo</h1>
+    {% if company.access_until %}<p>Acesso disponível até {{ company.access_until|date:"d/m/Y" }}, inclusive.</p>{% endif %}
+    <a class="btn primary" href="{% url 'dashboard' %}">Abrir painel</a>
+  {% elif company.access_status == 'PENDING' %}
+    <h1>Cadastro recebido</h1>
+    <p>A ativação é feita pela equipe após confirmar a contratação. Seu cadastro não gera cobrança automática.</p>
+    <p>Confira se o e-mail de contato está correto: <strong>{{ company.email }}</strong>.</p>
+  {% else %}
+    <h1>Acesso aguardando regularização</h1>
+    {% if company.access_expired %}<p>O período de acesso terminou em {{ company.access_until|date:"d/m/Y" }}.</p>{% endif %}
+    <p>Seus registros não foram apagados. Entre em contato com a equipe para verificar a renovação ou reativação.</p>
+  {% endif %}
+  {% if support_email %}<p><a href="mailto:{{ support_email }}">Falar com a equipe: {{ support_email }}</a></p>{% endif %}
+  <p><a href="{% url 'getting_started' %}">Conhecer os primeiros passos</a></p>
+</section></div>
+{% endblock %}

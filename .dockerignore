@@ -1,0 +1,15 @@
+.git
+.venv
+venv
+__pycache__
+*.pyc
+*.sqlite3
+.env
+.env.*
+.deploy-secrets
+.backups
+media
+staticfiles
+*.log
+*.pem
+*.key

@@ -1,0 +1,111 @@
+from datetime import timedelta
+
+from django.contrib.auth.models import User
+from django.test import Client, TestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+
+from .models import CompanyProfile, Customer, Proposal, ProposalItem
+
+
+class CommercialAccessTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user("pilot", password="test-only-Commercial-910!")
+        self.company = CompanyProfile.objects.create(user=self.user, trade_name="Pilot")
+        self.customer = Customer.objects.create(company=self.company, name="Client", phone="00000000000")
+        self.proposal = Proposal.objects.create(company=self.company, customer=self.customer, service_title="Service")
+        ProposalItem.objects.create(proposal=self.proposal, title="Item", quantity=1, unit_price=100)
+        self.client.force_login(self.user)
+
+    def test_existing_account_stays_active(self):
+        self.assertTrue(self.company.has_active_access)
+        self.assertEqual(self.client.get(reverse("dashboard")).status_code, 200)
+
+    @override_settings(BKCAPTA_REQUIRE_APPROVAL=True)
+    def test_public_signup_cannot_self_activate(self):
+        visitor = Client(enforce_csrf_checks=True)
+        visitor.get(reverse("signup"))
+        response = visitor.post(reverse("signup"), {
+            "csrfmiddlewaretoken": visitor.cookies["csrftoken"].value,
+            "username": "new-pilot", "trade_name": "New Pilot", "email": "pilot@example.invalid",
+            "password1": "Pilot-private-test-823!", "password2": "Pilot-private-test-823!",
+            "access_status": "ACTIVE", "is_staff": "true",
+        })
+        self.assertRedirects(response, reverse("account_status"))
+        new = User.objects.get(username="new-pilot")
+        self.assertFalse(new.is_staff)
+        self.assertEqual(new.company.access_status, CompanyProfile.AccessStatus.PENDING)
+        self.assertRedirects(visitor.get(reverse("dashboard")), reverse("account_status"))
+
+    def test_pending_account_cannot_bypass_gate_by_posting(self):
+        self.company.access_status = CompanyProfile.AccessStatus.PENDING
+        self.company.save()
+        for name, args in [("company_settings", []), ("customer_create", []),
+                           ("proposal_create", []), ("proposal_duplicate", [self.proposal.pk]),
+                           ("proposal_send_whatsapp", [self.proposal.pk])]:
+            with self.subTest(name=name):
+                self.assertRedirects(self.client.post(reverse(name, args=args), {
+                    "access_status": "ACTIVE", "name": "Injected", "phone": "00000000000",
+                }), reverse("account_status"))
+        self.assertEqual(Customer.objects.count(), 1)
+        self.assertEqual(Proposal.objects.count(), 1)
+        self.company.refresh_from_db()
+        self.assertEqual(self.company.access_status, CompanyProfile.AccessStatus.PENDING)
+
+    def test_access_until_includes_last_day_and_preserves_records(self):
+        self.company.access_until = timezone.localdate()
+        self.company.save()
+        self.assertEqual(self.client.get(reverse("dashboard")).status_code, 200)
+        self.company.access_until -= timedelta(days=1)
+        self.company.save()
+        self.assertRedirects(self.client.get(reverse("dashboard")), reverse("account_status"))
+        self.assertEqual(Customer.objects.count(), 1)
+        self.assertEqual(Proposal.objects.count(), 1)
+
+    def test_reactivation_takes_effect_in_existing_session(self):
+        self.company.access_status = CompanyProfile.AccessStatus.SUSPENDED
+        self.company.save()
+        self.assertRedirects(self.client.get(reverse("dashboard")), reverse("account_status"))
+        self.company.access_status = CompanyProfile.AccessStatus.ACTIVE
+        self.company.save()
+        self.assertEqual(self.client.get(reverse("dashboard")).status_code, 200)
+
+    def test_active_customer_cannot_extend_access_through_company_form(self):
+        self.company.access_until = timezone.localdate()
+        self.company.access_notes = "operator-only"
+        self.company.save()
+        response = self.client.post(reverse("company_settings"), {
+            "trade_name": "Updated name", "primary_color": "#071A3A", "secondary_color": "#00D4FF",
+            "access_until": "2099-12-31", "access_notes": "Injected", "access_status": "ACTIVE",
+        })
+        self.assertRedirects(response, reverse("dashboard"))
+        self.company.refresh_from_db()
+        self.assertEqual(self.company.trade_name, "Updated name")
+        self.assertEqual(self.company.access_until, timezone.localdate())
+        self.assertEqual(self.company.access_notes, "operator-only")
+
+    def test_public_proposal_survives_subscription_suspension(self):
+        self.company.access_status = CompanyProfile.AccessStatus.SUSPENDED
+        self.company.access_notes = "PRIVATE BILLING DETAILS"
+        self.company.save()
+        visitor = Client()
+        for client in (visitor, self.client):
+            response = client.get(reverse("public_proposal", args=[self.proposal.public_token]))
+            self.assertEqual(response.status_code, 200)
+            self.assertNotContains(response, self.company.access_notes)
+        self.assertEqual(visitor.post(reverse("public_accept", args=[self.proposal.public_token])).status_code, 302)
+        self.proposal.refresh_from_db()
+        self.assertEqual(self.proposal.status, Proposal.Status.ACCEPTED)
+
+    def test_account_page_does_not_expose_internal_notes_or_other_company(self):
+        self.company.access_notes = "PRIVATE BILLING DETAILS"
+        self.company.save()
+        other = User.objects.create_user("other-pilot")
+        CompanyProfile.objects.create(user=other, trade_name="Other", email="private-other@example.invalid")
+        response = self.client.get(reverse("account_status") + f"?company={other.company.pk}")
+        self.assertNotContains(response, self.company.access_notes)
+        self.assertNotContains(response, "private-other@example.invalid")
+        self.assertContains(self.client.get(reverse("getting_started")), "sem disparos automáticos")
+
+    def test_non_staff_cannot_activate_through_admin(self):
+        self.assertEqual(self.client.get(reverse("admin:core_companyprofile_change", args=[self.company.pk])).status_code, 302)

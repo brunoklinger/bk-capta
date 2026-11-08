@@ -33,7 +33,13 @@ class ProposalAdmin(admin.ModelAdmin):
     inlines = [ProposalItemInline]
 
 
-admin.site.register(CompanyProfile)
+@admin.register(CompanyProfile)
+class CompanyProfileAdmin(admin.ModelAdmin):
+    list_display = ("trade_name", "user", "email", "access_status", "access_until", "created_at")
+    list_filter = ("access_status", "access_until")
+    search_fields = ("trade_name", "user__username", "email")
+    readonly_fields = ("created_at", "last_proposal_number")
+
 admin.site.register(Customer)
 admin.site.register(ProposalEvent)
 

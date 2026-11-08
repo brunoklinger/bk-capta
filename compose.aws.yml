@@ -1,0 +1,77 @@
+name: bkcapta
+services:
+  db:
+    image: postgres:18-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: bkcapta
+      POSTGRES_USER: bkcapta
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets:
+      - postgres_password
+    volumes:
+      - database:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bkcapta -d bkcapta"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+  web:
+    build: .
+    restart: unless-stopped
+    env_file: .env.aws
+    environment:
+      DEBUG: "False"
+      BKCAPTA_DEBUG: "False"
+      BKCAPTA_REQUIRE_APPROVAL: "True"
+      SECRET_KEY_FILE: /run/secrets/django_secret_key
+      DATABASE_URL_FILE: /run/secrets/database_url
+      MEDIA_ROOT: /var/lib/bkcapta/media
+    secrets:
+      - django_secret_key
+      - database_url
+    volumes:
+      - media:/var/lib/bkcapta/media
+    depends_on:
+      db: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "deploy/healthcheck.py"]
+      interval: 20s
+      timeout: 5s
+      start_period: 90s
+      retries: 6
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      BKCAPTA_DOMAIN: ${BKCAPTA_DOMAIN:?Configure .env.aws before deployment}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - proxy_config:/config
+    depends_on:
+      web: {condition: service_healthy}
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+volumes:
+  database:
+  media:
+  certificates:
+  proxy_config:
+secrets:
+  postgres_password:
+    file: .deploy-secrets/postgres_password
+  django_secret_key:
+    file: .deploy-secrets/django_secret_key
+  database_url:
+    file: .deploy-secrets/database_url
