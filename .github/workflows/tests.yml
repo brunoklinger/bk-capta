@@ -48,6 +48,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - run: python3 deploy/test_backup_upload.py
       - run: python3 deploy/prepare.py --domain capta.example.com --support-email support@example.com
       - run: docker compose --env-file .env.aws -f compose.aws.yml config --quiet
       - run: docker compose --env-file .env.aws -f compose.aws.yml build

@@ -5,9 +5,13 @@ Ubuntu 24.04, 1 GB RAM, 2 vCPUs e 40 GB, plano autorizado de US$ 7/mês antes de
 impostos e extras. O responsável confirmou que nunca utilizou o sistema com
 clientes reais: a publicação seguirá com base nova, sem importar registros de
 teste e sem apagar os volumes antigos. Por sua orientação, o contato de suporte
-ficará em branco por enquanto. Publicação e HTTPS dependem do endereço definitivo
-ou temporário e da validação no destino.
-Este documento não certifica que o serviço esteja no ar.
+ficará em branco por enquanto. O serviço foi publicado em
+https://bkcapta.duckdns.org com HTTPS. Administrador criado pelo responsável;
+cliente/proposta/aceite/garantia/QR/manutenção validados com dados sintéticos.
+A atualização de primeiro acesso passou pelos 115 testes no CI e a validação no
+host terminou com `FINAL_VALIDATION_OK`; banco, mídia e UUIDs foram restaurados em
+ambiente separado. O timer de backup local está ativo. Backup externo e condições
+comerciais ainda dependem de aprovação; este estado não representa liberação de vendas.
 
 ## Destino e dados existentes
 
@@ -114,7 +118,8 @@ exec web python manage.py createsuperuser` no terminal privado. Não envie a sen
 
 ## Backup e recuperação
 
-`bash deploy/backup.sh` cria dump consistente e cópia das logos em `.backups/` com
+`bash deploy/backup.sh` cria dump consistente, cópia das logos e arquivo privado da
+configuração/segredos em `.backups/` com
 permissão privada, índice do dump validado, arquivo tar listado e checksums. Não faz
 rotação nem remove backups. Execute com o aplicativo disponível. Para uma migração
 final com uploads ativos, pause novas escritas antes de capturar banco e mídia juntos.
@@ -131,6 +136,35 @@ variação. Só instale após testar o script no host. Confira `systemctl list-t
 e o resultado da primeira execução. Mantenha cópia criptografada fora do servidor
 em destino autorizado e defina retenção conforme volume; backup no mesmo disco não
 protege de perda da instância. O pacote não declara backup externo já configurado.
+
+### Cópia externa preparada, aguardando autorização
+
+Destino proposto: bucket Lightsail exclusivo na mesma região `us-east-1`, plano
+de US$ 1/mês com 5 GB, todos os objetos privados, acesso por recurso somente da
+instância `bk-capta`. A associação dá à instância leitura e escrita nesse bucket;
+não exige guardar chaves de acesso permanentes. Não criar, associar ou ativar esse
+recurso antes da autorização de custo e acesso do responsável.
+
+Após aprovação, instalar AWS CLI pelo canal oficial, conferir bucket privado e
+associação, e copiar `deploy/backup-offsite.env.example` para `.env.backup` (root,
+0600), preenchendo o bucket aprovado. Testar `bash deploy/upload-backup.sh CAMINHO`
+com um backup completo. A presença de `.env.backup` integra o envio ao timer já
+existente. O script envia banco, mídia e configuração com SSE-S3/AES256, baixa de
+volta em pasta privada e compara os hashes com o manifesto local. Só publica o
+marcador `OFFSITE_VERIFIED` após a comparação. Confirmar o acesso privado e ensaiar
+a restauração da cópia baixada antes de declarar o backup externo concluído.
+
+Não há remoção automática ou rotação. O envio para quando a soma do conteúdo atual
+e do novo backup chega a 4,5 GB, para deixar margem no plano de 5 GB; nesse caso o
+backup local permanece e a execução sinaliza falha para revisão. Não usar esse
+bucket para outros dados nem ativar versionamento sem revisar a contagem de espaço.
+Conferir `systemctl status bkcapta-backup.service` e os objetos verificados; monitorar
+ocupação e aprovar retenção antes de apagar backups. O custo base não inclui impostos
+ou eventual transferência excedente; não implica garantia de ausência de cobranças.
+
+Na recuperação, conferir os hashes antes de extrair a configuração em host dedicado;
+preservar permissões privadas e não exibir arquivos de segredos. Restaurar banco e
+mídia em ambiente vazio, usando o código da versão de produção correspondente.
 
 Antes de vender, teste uma restauração em ambiente isolado: confira SHA256, restaure
 o dump em banco novo, copie mídia em diretório separado, execute migrations/checks
