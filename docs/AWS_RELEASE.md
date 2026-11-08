@@ -10,8 +10,10 @@ https://bkcapta.duckdns.org com HTTPS. Administrador criado pelo responsável;
 cliente/proposta/aceite/garantia/QR/manutenção validados com dados sintéticos.
 A atualização de primeiro acesso passou pelos 115 testes no CI e a validação no
 host terminou com `FINAL_VALIDATION_OK`; banco, mídia e UUIDs foram restaurados em
-ambiente separado. O timer de backup local está ativo. Backup externo e condições
-comerciais ainda dependem de aprovação; este estado não representa liberação de vendas.
+ambiente separado. O timer de backup local está ativo. O bucket externo de US$ 1/mês
+foi autorizado, criado e associado exclusivamente à instância `bk-capta`; a primeira
+cópia e restauração externas ainda não foram confirmadas. Condições comerciais
+continuam pendentes; este estado não representa liberação de vendas.
 
 ## Destino e dados existentes
 
@@ -137,15 +139,25 @@ e o resultado da primeira execução. Mantenha cópia criptografada fora do serv
 em destino autorizado e defina retenção conforme volume; backup no mesmo disco não
 protege de perda da instância. O pacote não declara backup externo já configurado.
 
-### Cópia externa preparada, aguardando autorização
+### Cópia externa autorizada; validação operacional pendente
 
-Destino proposto: bucket Lightsail exclusivo na mesma região `us-east-1`, plano
-de US$ 1/mês com 5 GB, todos os objetos privados, acesso por recurso somente da
-instância `bk-capta`. A associação dá à instância leitura e escrita nesse bucket;
-não exige guardar chaves de acesso permanentes. Não criar, associar ou ativar esse
-recurso antes da autorização de custo e acesso do responsável.
+Em 08/11/2026, após autorização expressa de custo e acesso, foi criado o bucket
+Lightsail `bkcapta-backups-brunoklinger-20261108`, em `us-east-1`, no plano de
+US$ 1/mês com 5 GB de armazenamento e 25 GB de transferência. A tela confirmou
+todos os objetos privados e a associação somente da instância `bk-capta`.
+Não foram criadas chaves permanentes, associações com Klinger AI, acesso entre
+contas ou distribuição pública. O custo base aprovado da infraestrutura passa
+a US$ 8/mês, antes de impostos e excedentes.
 
-Após aprovação, instalar AWS CLI pelo canal oficial, conferir bucket privado e
+O comando de instalação/configuração foi enviado ao terminal, mas a conexão do
+navegador falhou antes de permitir confirmar sua execução. Não repetir o comando
+de instalação sem primeiro conferir processos e `/var/log/bkcapta-offsite-setup.log`.
+A última leitura anterior ao envio indicava AWS CLI e `.env.backup` ausentes;
+o estado posterior ainda não foi observado. A criação do bucket não comprova
+envio nem recuperação. A retomada deve confirmar CLI, configuração, envio real,
+negação de acesso anônimo, restauração isolada e execução do serviço agendado.
+
+Para configurar, instalar AWS CLI pelo canal oficial, conferir bucket privado e
 associação, e copiar `deploy/backup-offsite.env.example` para `.env.backup` (root,
 0600), preenchendo o bucket aprovado. Testar `bash deploy/upload-backup.sh CAMINHO`
 com um backup completo. A presença de `.env.backup` integra o envio ao timer já
