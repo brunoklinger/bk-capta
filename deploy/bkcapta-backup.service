@@ -1,0 +1,10 @@
+[Unit]
+Description=Backup privado do banco e arquivos BK Capta
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/bkcapta
+ExecStart=/bin/bash /opt/bkcapta/deploy/backup.sh
+UMask=0077

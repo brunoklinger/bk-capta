@@ -1,5 +1,8 @@
 # BK Capta — MVP de propostas comerciais
 
+Para o piloto com ativação manual e implantação AWS, veja [AWS_RELEASE.md](docs/AWS_RELEASE.md).
+Cadastros em produção aguardam contratação e ativação pelo administrador. Não há cobrança automática.
+
 Aplicação Django para empresas de climatização criarem propostas com identidade visual própria e acompanharem o fluxo de envio, visualização e aceite/recusa. O escopo permanece no MVP: conta, empresa, cliente, proposta e link público. Sem pagamentos, IA ou integrações Meta/Google.
 
 ## Execução local (Windows / PowerShell)

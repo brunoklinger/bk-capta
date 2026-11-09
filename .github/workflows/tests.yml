@@ -43,3 +43,17 @@ jobs:
       - run: python manage.py collectstatic --noinput
       - run: python manage.py check
       - run: python manage.py test --noinput
+  aws-package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 deploy/test_backup_upload.py
+      - run: python3 deploy/prepare.py --domain capta.example.com --support-email support@example.com
+      - run: docker compose --env-file .env.aws -f compose.aws.yml config --quiet
+      - run: docker compose --env-file .env.aws -f compose.aws.yml build
+      - run: docker compose --env-file .env.aws -f compose.aws.yml up -d db web --wait --wait-timeout 180
+      - run: docker compose --env-file .env.aws -f compose.aws.yml run --rm --no-deps proxy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+      - run: bash deploy/ci_smoke.sh
+      - if: failure()
+        run: docker compose --env-file .env.aws -f compose.aws.yml logs --tail=100

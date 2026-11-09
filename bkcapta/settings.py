@@ -1,5 +1,7 @@
 from pathlib import Path
+from decimal import Decimal, InvalidOperation
 import os
+import re
 from urllib.parse import urlsplit
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
@@ -10,7 +12,14 @@ load_dotenv(BASE_DIR / ".env")
 
 # Preserve the local override used in Bloco 1; set both flags False in production.
 DEBUG = os.getenv("BKCAPTA_DEBUG", os.getenv("DEBUG", "True")).lower() == "true"
-SECRET_KEY = os.getenv("SECRET_KEY", "")
+def private_setting(name):
+    value = os.getenv(name, "")
+    if not value and os.getenv(name + "_FILE"):
+        value = Path(os.environ[name + "_FILE"]).read_text().strip()
+    return value
+
+
+SECRET_KEY = private_setting("SECRET_KEY")
 if DEBUG:
     SECRET_KEY = SECRET_KEY or "dev-only-change-me"
 elif (len(SECRET_KEY) < 50 or len(set(SECRET_KEY)) < 5
@@ -65,6 +74,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "core.commercial.commercial_context",
             ],
         },
     },
@@ -72,7 +82,7 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "bkcapta.wsgi.application"
 
-database_url = os.getenv("DATABASE_URL", "")
+database_url = private_setting("DATABASE_URL")
 if not DEBUG and not database_url.startswith(("postgres://", "postgresql://")):
     raise ImproperlyConfigured("Set DATABASE_URL to a PostgreSQL database in production.")
 DATABASES = {
@@ -110,6 +120,29 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "dashboard"
 LOGOUT_REDIRECT_URL = "login"
+
+# A pilot is contracted and activated by the operator; there is no payment API.
+BKCAPTA_REQUIRE_APPROVAL = os.getenv(
+    "BKCAPTA_REQUIRE_APPROVAL", "False" if DEBUG else "True"
+).lower() == "true"
+BKCAPTA_SUPPORT_EMAIL = os.getenv("BKCAPTA_SUPPORT_EMAIL", "").strip()
+BKCAPTA_SUPPORT_WHATSAPP = os.getenv("BKCAPTA_SUPPORT_WHATSAPP", "5538998918047").strip()
+if BKCAPTA_SUPPORT_WHATSAPP and not re.fullmatch(r"55\d{11}", BKCAPTA_SUPPORT_WHATSAPP):
+    raise ImproperlyConfigured("BKCAPTA_SUPPORT_WHATSAPP must contain 55, DDD and nine digits.")
+try:
+    BKCAPTA_MONTHLY_PRICE = Decimal(os.getenv("BKCAPTA_MONTHLY_PRICE", "39.90"))
+    if (not BKCAPTA_MONTHLY_PRICE.is_finite() or BKCAPTA_MONTHLY_PRICE <= 0
+            or BKCAPTA_MONTHLY_PRICE.as_tuple().exponent < -2):
+        raise ValueError
+except (InvalidOperation, ValueError):
+    raise ImproperlyConfigured("BKCAPTA_MONTHLY_PRICE must be a positive BRL amount with at most two decimals.")
+BKCAPTA_CAKTO_CHECKOUT_URL = os.getenv("BKCAPTA_CAKTO_CHECKOUT_URL", "").strip()
+if BKCAPTA_CAKTO_CHECKOUT_URL:
+    checkout = urlsplit(BKCAPTA_CAKTO_CHECKOUT_URL)
+    if (checkout.scheme != "https" or checkout.netloc != "pay.cakto.com.br"
+            or not re.fullmatch(r"/[A-Za-z0-9_-]+/?", checkout.path)
+            or checkout.query or checkout.fragment):
+        raise ImproperlyConfigured("Configure the exact HTTPS pay.cakto.com.br offer URL, without tracking parameters.")
 
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 

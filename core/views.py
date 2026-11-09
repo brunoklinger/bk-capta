@@ -8,6 +8,7 @@ import qrcode
 import qrcode.image.svg
 
 from django.contrib import messages
+from django.conf import settings
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.db import DatabaseError, connection, transaction
@@ -28,6 +29,7 @@ from .forms import (
     SignUpForm,
     WarrantyServiceForm,
 )
+from .access import company_access_required
 from .models import (
     Asset,
     CompanyProfile,
@@ -86,16 +88,42 @@ def signup(request):
                     user=user,
                     trade_name=form.cleaned_data["trade_name"],
                     email=form.cleaned_data["email"],
+                    access_status=(CompanyProfile.AccessStatus.PENDING
+                                   if settings.BKCAPTA_REQUIRE_APPROVAL
+                                   else CompanyProfile.AccessStatus.ACTIVE),
                 )
             login(request, user)
+            if settings.BKCAPTA_REQUIRE_APPROVAL:
+                return redirect("account_status")
             return redirect("company_settings")
     else:
         form = SignUpForm()
 
-    return render(request, "core/signup.html", {"form": form})
+    return render(request, "core/signup.html", {
+        "form": form, "requires_approval": settings.BKCAPTA_REQUIRE_APPROVAL,
+    })
 
 
 @login_required
+@require_safe
+def account_status(request):
+    company = _company(request.user)
+    if company is None:
+        return redirect("company_settings")
+    return render(request, "core/account_status.html", {
+        "company": company, "support_email": settings.BKCAPTA_SUPPORT_EMAIL,
+    })
+
+
+@login_required
+@require_safe
+def getting_started(request):
+    return render(request, "core/getting_started.html", {
+        "support_email": settings.BKCAPTA_SUPPORT_EMAIL,
+    })
+
+
+@company_access_required
 def dashboard(request):
     company = _company(request.user)
     if not company:
@@ -137,7 +165,7 @@ def dashboard(request):
     return render(request, "core/dashboard.html", context)
 
 
-@login_required
+@company_access_required(allow_setup=True)
 def company_settings(request):
     company = _company(request.user)
     if not company:
@@ -157,14 +185,14 @@ def company_settings(request):
     return render(request, "core/company_settings.html", {"form": form, "company": company})
 
 
-@login_required
+@company_access_required
 def customer_list(request):
     company = get_object_or_404(CompanyProfile, user=request.user)
     customers = Customer.objects.filter(company=company)
     return render(request, "core/customer_list.html", {"customers": customers})
 
 
-@login_required
+@company_access_required
 def customer_create(request):
     company = get_object_or_404(CompanyProfile, user=request.user)
     if request.method == "POST":
@@ -185,7 +213,7 @@ def customer_create(request):
     return render(request, "core/customer_form.html", {"form": form})
 
 
-@login_required
+@company_access_required
 def proposal_list(request):
     company = get_object_or_404(CompanyProfile, user=request.user)
     Proposal.expire_overdue(company)
@@ -200,7 +228,7 @@ def proposal_list(request):
     })
 
 
-@login_required
+@company_access_required
 @transaction.atomic
 def proposal_create(request):
     company = get_object_or_404(CompanyProfile, user=request.user)
@@ -229,7 +257,7 @@ def proposal_create(request):
     })
 
 
-@login_required
+@company_access_required
 def proposal_detail(request, pk):
     company = get_object_or_404(CompanyProfile, user=request.user)
     proposal = get_object_or_404(
@@ -248,7 +276,7 @@ def proposal_detail(request, pk):
     })
 
 
-@login_required
+@company_access_required
 @transaction.atomic
 def proposal_edit(request, pk):
     company = get_object_or_404(CompanyProfile, user=request.user)
@@ -274,7 +302,7 @@ def proposal_edit(request, pk):
     })
 
 
-@login_required
+@company_access_required
 @transaction.atomic
 def proposal_duplicate(request, pk):
     if request.method != "POST":
@@ -311,7 +339,7 @@ def proposal_duplicate(request, pk):
     return redirect("proposal_edit", pk=new.pk)
 
 
-@login_required
+@company_access_required
 def proposal_follow_up_whatsapp(request, pk):
     if request.method != "POST":
         raise Http404
@@ -340,7 +368,7 @@ def proposal_follow_up_whatsapp(request, pk):
     return HttpResponseRedirect(wa)
 
 
-@login_required
+@company_access_required
 def proposal_send_whatsapp(request, pk):
     if request.method != "POST":
         raise Http404
@@ -403,7 +431,7 @@ def public_decline(request, token):
     return redirect("public_proposal", token=token)
 
 
-@login_required
+@company_access_required
 def asset_list(request):
     company = get_object_or_404(CompanyProfile, user=request.user)
     assets = (
@@ -418,7 +446,7 @@ def asset_list(request):
     })
 
 
-@login_required
+@company_access_required
 def asset_detail(request, pk):
     company = get_object_or_404(CompanyProfile, user=request.user)
     asset = get_object_or_404(
@@ -439,7 +467,7 @@ def asset_detail(request, pk):
     })
 
 
-@login_required
+@company_access_required
 def asset_label_print(request, pk):
     company = get_object_or_404(CompanyProfile, user=request.user)
     asset = get_object_or_404(
@@ -461,7 +489,7 @@ def asset_label_print(request, pk):
     })
 
 
-@login_required
+@company_access_required
 @transaction.atomic
 def proposal_warranty_create(request, pk):
     company = get_object_or_404(CompanyProfile, user=request.user)
@@ -491,7 +519,7 @@ def proposal_warranty_create(request, pk):
     })
 
 
-@login_required
+@company_access_required
 @transaction.atomic
 def asset_service_create(request, pk):
     company = get_object_or_404(CompanyProfile, user=request.user)
@@ -518,7 +546,7 @@ def asset_service_create(request, pk):
     })
 
 
-@login_required
+@company_access_required
 def maintenance_list(request):
     company = get_object_or_404(CompanyProfile, user=request.user)
     schedules = (
@@ -535,7 +563,7 @@ def maintenance_list(request):
     })
 
 
-@login_required
+@company_access_required
 def maintenance_contact_whatsapp(request, pk):
     if request.method != "POST":
         raise Http404
@@ -565,7 +593,7 @@ def maintenance_contact_whatsapp(request, pk):
     return HttpResponseRedirect(wa)
 
 
-@login_required
+@company_access_required
 def maintenance_complete(request, pk):
     if request.method != "POST":
         raise Http404
@@ -580,7 +608,7 @@ def maintenance_complete(request, pk):
     return redirect("maintenance_list")
 
 
-@login_required
+@company_access_required
 def maintenance_cancel(request, pk):
     if request.method != "POST":
         raise Http404
