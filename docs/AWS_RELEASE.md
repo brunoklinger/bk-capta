@@ -4,8 +4,8 @@ Estado em 08/11/2026: instância exclusiva `bk-capta` criada no Lightsail, Virgi
 Ubuntu 24.04, 1 GB RAM, 2 vCPUs e 40 GB, plano autorizado de US$ 7/mês antes de
 impostos e extras. O responsável confirmou que nunca utilizou o sistema com
 clientes reais: a publicação seguirá com base nova, sem importar registros de
-teste e sem apagar os volumes antigos. Por sua orientação, o contato de suporte
-ficará em branco por enquanto. O serviço foi publicado em
+teste e sem apagar os volumes antigos. Por sua orientação, o aplicativo permanece
+sem envio de e-mail; o suporte atual é pelo WhatsApp. O serviço foi publicado em
 https://bkcapta.duckdns.org com HTTPS. Administrador criado pelo responsável;
 cliente/proposta/aceite/garantia/QR/manutenção validados com dados sintéticos.
 A atualização de primeiro acesso passou pelos 115 testes no CI e a validação no
@@ -14,8 +14,9 @@ ambiente separado. O backup diário local e externo está ativo. O bucket de US$
 foi autorizado, criado e associado exclusivamente à instância `bk-capta`; envio,
 download e restauração isolada foram confirmados em 08/11/2026 às 19h08 de São Paulo.
 Mensalidade de R$ 39,90 e suporte pelo WhatsApp (38) 99891-8047 foram definidos.
-A conclusão do checkout Cakto e as condições de cancelamento continuam pendentes;
-este estado não representa liberação de vendas.
+O produto mensal foi criado na Cakto, mas o checkout acrescenta R$ 0,99 ao comprador.
+A decisão sobre o total, a entrega do acesso e as condições de cancelamento continuam
+pendentes; este estado não representa liberação de vendas.
 
 ## Destino e dados existentes
 
@@ -236,13 +237,27 @@ do servidor; `/var/log/bkcapta-commercial-release.log` confirmou
 `APPROVED_PRICE_AND_SUPPORT_VERIFIED` e `COMMERCIAL_RELEASE_OK`.
 O e-mail do aplicativo e o checkout permanecem vazios; timer de backup ativo.
 
-No painel Cakto autenticado foi iniciada a configuração de `BK Capta — Plano Mensal`,
-em BRL, assinatura de R$ 39,90, frequência mensal e renovação até o cancelamento.
-A etapa final exige e-mail de suporte; o campo em branco foi rejeitado pelo formulário.
-Não foi concluído o produto nem obtido um checkout validado. A opção de link de
-pagamento exige declaração de entrega imediata, que não foi aceita porque a ativação
-ainda é manual. Não anunciar liberação automática nem concluir essa declaração antes
-de resolver a entrega do acesso. A integração de notificações de pagamento não existe.
+O produto `BK Capta — Plano Mensal` foi criado com sucesso na Cakto em 08/11/2026,
+às 21h09 de São Paulo. O responsável confirmou por código o e-mail de suporte
+`brunoklingerhub@gmail.com`. BRL, assinatura de R$ 39,90, frequência mensal, renovação
+até cancelar, cartão de crédito, Pix Automático e Pix; cartão é o método padrão.
+Canal selecionado: área de membros externa. Página de vendas: cadastro do BK Capta.
+
+- Produto: `9bbe7cfd-d764-442b-9223-b11db1563b8b` (ativo).
+- Oferta/checkout principal: https://pay.cakto.com.br/32dos9n_1299792
+- Checkout Builder: `1299792`.
+- Painel: https://app.cakto.com.br/dashboard/products/resume-shell/9bbe7cfd-d764-442b-9223-b11db1563b8b/payment-model
+
+O checkout público foi aberto sem enviar pagamento: mostra R$ 39,90/mês, taxa de
+serviço de R$ 0,99 e total R$ 40,89. O editor de checkout não mostra essa taxa em sua
+prévia; conferir sempre a página pública. Não foi encontrada opção de remover ou
+absorver a taxa nas configurações consultadas. O preço de R$ 39,90 foi preservado
+até decisão do responsável sobre a diferença, sem habilitar o botão no aplicativo.
+
+A opção alternativa de link de pagamento exigia declaração de entrega imediata,
+que não foi aceita. A ativação do BK Capta continua manual, sem webhook nem integração
+de renovação. A seleção de área externa não implementa essa integração. Não anunciar
+liberação automática; validar a entrega e as condições comerciais antes de divulgar.
 
 O cadastro, Minha conta e Guia exibem o valor definido; login/cadastro/Guia/Minha conta
 oferecem o WhatsApp. `BKCAPTA_CAKTO_CHECKOUT_URL` fica vazio até validar a oferta real
